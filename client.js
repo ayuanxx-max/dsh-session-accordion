@@ -227,7 +227,7 @@ window.__ModuleLoader__.load({
         '[' + PINBOX_ATTR + '="1"] [' + USER_ATTR + '="1"] [class*="_bubble"]{',
         '  position:relative;padding-left:var(--dsh-ac-pinpad,28px)!important}',
         '.dsh-ac-pinwrap{position:absolute;display:flex;align-items:center;justify-content:center;',
-        '  width:22px;height:22px;pointer-events:none;z-index:6}',
+        '  width:22px;height:22px;pointer-events:none}',
         '.dsh-ac-pinwrap[data-ac-mount="bubble"]{left:3px;top:5px}',
         '.dsh-ac-pinwrap[data-ac-mount="row"]{right:26px;top:50%;transform:translateY(-50%)}',
         '[' + LINE_ATTR + '="1"]>.dsh-ac-pinwrap{visibility:visible!important}',
@@ -778,6 +778,8 @@ window.__ModuleLoader__.load({
           for (let i = 0; i < btns.length; i += 1) {
             const other = btns[i];
             if (other === sendBtnCache || other.id === 'dsh-ac-find' || other.classList.contains('dsh-ac-pin')) continue;
+            // 会话流里的按钮会随滚动经过输入框那一格，把它们当邻居会让搜索入口左右漂
+            if (other.closest(ITEM_SEL) !== null || other.closest(FLOW_SEL) !== null) continue;
             const br = other.getBoundingClientRect();
             if (br.width < 12 || br.height < 12) continue;
             if (Math.abs(br.top + br.height / 2 - center) > size) continue;

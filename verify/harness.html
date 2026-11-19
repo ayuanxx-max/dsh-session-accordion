@@ -1365,6 +1365,94 @@ var checks = {
     });
   }
 
+  ,
+  /* 用户报障：向上翻页时，落在底部的已钉住行，📌 会画到输入框上面，还把搜索按钮顶歪。
+     这里把「📌 的绘制层级」和「搜索按钮定位是否被滚动带跑」都钉住。 */
+  /* 用户报障：向上翻页时，落在底部的已钉住行，📌 会画到输入框上面、并把搜索按钮顶歪。
+     做法：钉住末尾几轮 → 滚到底再逐步往上滚，让这些行落进输入框覆盖的那一条，
+     逐个点做命中测试：📌 的中心若被输入框盖住，顶层元素必须是输入框，不能是 📌。 */
+  pinUnderComposer: function () {
+    helpers.seed(18, 3);
+    return wait(420).then(function () {
+      var gs = groups();
+      var pinnedCount = 0;
+      for (var i = Math.max(0, gs.length - 3); i < gs.length; i += 1) {
+        var b = pinOf(userOf(gs[i]));
+        if (b === null) continue;
+        b.click();
+        pinnedCount += 1;
+      }
+      return wait(400).then(function () {
+        var scroller = document.getElementById('scroll');
+        var composer = document.getElementById('composer');
+        var max = scroller.scrollHeight - scroller.clientHeight;
+        var offending = [];
+        var sampled = 0;
+        var k = 0;
+        function one() {
+          if (k > 10) {
+            return Promise.resolve({
+              ok: pinnedCount >= 1 && offending.length === 0,
+              detail: { pinnedCount: pinnedCount, sampled: sampled, offending: offending.slice(0, 5) }
+            });
+          }
+          scroller.scrollTop = Math.max(0, max - k * 18);
+          k += 1;
+          return wait(90).then(function () {
+            var cr = composer.getBoundingClientRect();
+            var pins = document.querySelectorAll('.dsh-ac-pin');
+            for (var i = 0; i < pins.length; i += 1) {
+              var br = pins[i].getBoundingClientRect();
+              if (br.width === 0 || br.height === 0) continue;
+              var cy = br.top + br.height / 2;
+              if (cy <= cr.top) continue;
+              sampled += 1;
+              var top = document.elementFromPoint(br.left + br.width / 2, cy);
+              if (top !== null && pins[i].contains(top)) {
+                offending.push({ id: pins[i].getAttribute('data-ac-for'), cy: Math.round(cy),
+                                 composerTop: Math.round(cr.top) });
+              }
+            }
+            return one();
+          });
+        }
+        return one();
+      });
+    });
+  },
+
+  /* 搜索按钮的几何在被钉住行滚过它那一格时不能变（以前 placeFind 会撞上 📌 而左移）。 */
+  findNoDrift: function () {
+    helpers.seed(24, 3);
+    return wait(420).then(function () {
+      var root = document.documentElement;
+      function geom() {
+        return ['--ac-find-right', '--ac-find-bottom', '--ac-find-size'].map(function (k) {
+          return root.style.getPropertyValue(k).trim();
+        }).join('|');
+      }
+      var before = geom();
+      var sc = document.getElementById('scroll');
+      var seen = {};
+      var steps = [0, 0.25, 0.5, 0.75, 1];
+      var k = 0;
+      function one() {
+        if (k >= steps.length) {
+          var after = geom();
+          return Promise.resolve({ ok: before !== '' && before === after,
+                                   detail: { before: before, after: after, distinct: Object.keys(seen).length } });
+        }
+        sc.scrollTop = Math.round(sc.scrollHeight * steps[k]);
+        k += 1;
+        return wait(140).then(function () {
+          seen[geom()] = 1;
+          return one();
+        });
+      }
+      return one();
+    });
+  }
+
 };
 
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }

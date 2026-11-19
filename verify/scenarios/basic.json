@@ -32,6 +32,14 @@
       "js": "window.__check.newTurnFoldsPrevious()"
     },
     {
+      "name": "pin-row-centered",
+      "js": "window.__check.pinRowCentered()"
+    },
+    {
+      "name": "pin-bubble-centered",
+      "js": "window.__check.pinBubbleCentered()"
+    },
+    {
       "name": "report-api",
       "js": "window.__check.reportApi()"
     }

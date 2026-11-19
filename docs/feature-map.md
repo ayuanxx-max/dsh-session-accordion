@@ -72,7 +72,7 @@
 | --- | --- | --- | --- | --- |
 | `accordion-a` | `verify/scenarios/a.json` | 0 | day-groups, hover-preview, only-newest-fresh, line-contract | - |
 | `accordion-b` | `verify/scenarios/b.json` | 0 | pin-toggle-keeps-open, memory-restore, only-newest-fresh, pin-geometry, pin-geometry-open, pin-containment | - |
-| `accordion-basic` | `verify/scenarios/basic.json` | 1 | no-harness-errors, guard-installed, line-contract, only-newest-expanded, click-toggle, new-turn-folds-previous, report-api | - |
+| `accordion-basic` | `verify/scenarios/basic.json` | 1 | no-harness-errors, guard-installed, line-contract, only-newest-expanded, click-toggle, new-turn-folds-previous, pin-row-centered, pin-bubble-centered, report-api | - |
 | `accordion-c` | `verify/scenarios/c.json` | 0 | search-filter, only-newest-fresh | - |
 | `accordion-e` | `verify/scenarios/e.json` | 0 | fork-chip, only-newest-fresh | - |
 | `accordion-f` | `verify/scenarios/f.json` | 0 | incremental-skip, only-newest-fresh | - |

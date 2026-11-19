@@ -873,11 +873,18 @@ var checks = {
       var br = btn.getBoundingClientRect();
       var rowY = row.top + row.height / 2;
       var gotY = br.top + br.height / 2;
+      // 2026-11-20 契约：行内 📌 在摘要文字**前面**，与第一个字符隔一个字符宽度；垂直跟行居中。
+      var after = getComputedStyle(u, '::after');
+      var padLeft = parseFloat(after.left) || 0;
+      var textLeft = row.left + padLeft;
+      var gap = textLeft - br.right;
       return {
         ok: br.width > 0 && u.contains(btn) && Math.abs(gotY - rowY) < 2 &&
-            br.left >= row.right - 63 && br.right <= row.right - 20 && Math.abs(br.width - 22) <= 1,
+            Math.abs(br.width - 22) <= 1 && Math.abs(br.height - 22) <= 1 &&
+            gap >= 3 && gap <= 14 && (br.left - row.left) >= 96,
         detail: { inRow: u.contains(btn), gotY: gotY, rowY: rowY, w: br.width, h: br.height,
-                  rightInset: Math.round(row.right - br.right), leftInset: Math.round(br.left - row.right) }
+                  gap: Math.round(gap * 10) / 10, textLeft: Math.round(textLeft),
+                  pinLeft: Math.round(br.left - row.left), padLeft: Math.round(padLeft) }
       };
     });
   },
@@ -1506,6 +1513,33 @@ var checks = {
         return { ok: delta <= 2,
                  detail: { delta: Math.round(delta * 10) / 10, rowH: Math.round(rr.height),
                            pinY: Math.round(br.top + br.height / 2), rowY: Math.round(rr.top + rr.height / 2) } };
+      });
+    });
+  },
+
+  /* 报障④（2026-11-20 真机）：展开态 📌 要相对**气泡**垂直居中，不能贴上沿。
+     真机气泡有上下内边距，旧写法 top:0 + height:1.5em 会把图钉顶到气泡顶部，
+     视觉上比第一行文字高一个 padding（用户原话「图标上下不居中」）。 */
+  pinBubbleCentered: function () {
+    helpers.seed(6, 2);
+    return wait(520).then(function () {
+      var gs = groups();
+      var row = userOf(gs[gs.length - 1]);
+      var bubble = row.querySelector('[class*="_bubble"]');
+      if (bubble === null) return { ok: false, detail: 'no bubble' };
+      // 复刻真机：气泡上下各 10px 内边距（harness 默认只有 4px，缺陷会被掩盖）
+      bubble.style.paddingTop = '10px';
+      bubble.style.paddingBottom = '10px';
+      return wait(360).then(function () {
+        var btn = pinOf(row);
+        if (btn === null) return { ok: false, detail: 'no pin' };
+        var bbr = bubble.getBoundingClientRect();
+        var br = btn.getBoundingClientRect();
+        var delta = Math.abs((br.top + br.height / 2) - (bbr.top + bbr.height / 2));
+        return { ok: delta <= 2,
+                 detail: { delta: Math.round(delta * 10) / 10, bubbleH: Math.round(bbr.height),
+                           pinY: Math.round(br.top + br.height / 2),
+                           bubbleY: Math.round(bbr.top + bbr.height / 2) } };
       });
     });
   },

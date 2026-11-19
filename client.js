@@ -225,11 +225,17 @@ window.__ModuleLoader__.load({
 
         /* 📌 挂在行/气泡内部，位置全交给 CSS：不量文字、不算坐标、不跟滚动 */
         '[' + PINBOX_ATTR + '="1"] [' + USER_ATTR + '="1"] [class*="_bubble"]{',
-        '  position:relative;padding-left:var(--dsh-ac-pinpad,28px)!important}',
+        '  position:relative;padding-left:var(--dsh-ac-pinpad,calc(25px + 1ch))!important}',
         '.dsh-ac-pinwrap{position:absolute;display:flex;align-items:center;justify-content:center;',
         '  width:22px;height:22px;pointer-events:none}',
-        '.dsh-ac-pinwrap[data-ac-mount="bubble"]{left:3px;top:0;height:1.5em;min-height:22px}',
-        '.dsh-ac-pinwrap[data-ac-mount="row"]{right:26px;top:0;bottom:0;height:auto}',
+        /* 气泡挂载：上下拉满气泡盒子再靠 align-items 居中。旧写法 top:0 + height:1.5em
+           只覆盖了一行高度，真机气泡有 8–12px 上下内边距 → 📌 比文字高一个 padding，
+           用户看到的就是「图标上下不居中」（2026-11-20 真机报障，harness pin-bubble-centered 复现）。 */
+        '.dsh-ac-pinwrap[data-ac-mount="bubble"]{left:3px;top:0;bottom:0;height:auto;min-height:22px}',
+        /* 行内挂载：时间胶囊右缘 100px 起占 22px，再隔 1ch 才是摘要文字 ——
+           用户要的是「文字第一个字符前隔一个字符」，所以行内 📌 在左、文字在它右边，
+           上下靠 top:0/bottom:0 + align-items:center 跟着行盒子居中。 */
+        '.dsh-ac-pinwrap[data-ac-mount="row"]{left:100px;right:auto;top:0;bottom:0;height:auto}',
         '[' + LINE_ATTR + '="1"]>.dsh-ac-pinwrap{visibility:visible!important}',
 
         '[' + LINE_ATTR + '="1"]::before{content:attr(' + TIME_ATTR + ');position:absolute;',
@@ -241,10 +247,11 @@ window.__ModuleLoader__.load({
         '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + '])::before{content:none}',
 
         '[' + LINE_ATTR + '="1"]::after{content:attr(' + TEXT_ATTR + ');position:absolute;',
-        '  left:104px;right:62px;top:50%;transform:translateY(-50%);',
+        '  left:calc(100px + 22px + 1ch);right:62px;top:50%;transform:translateY(-50%);',
         '  font-size:.92em;line-height:1.5em;white-space:nowrap;overflow:hidden;',
         '  text-overflow:ellipsis;color:var(--dsw-alias-label-secondary,#c9c9c9)}',
-        '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + '])::after{left:12px}',
+        '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + '])::after{left:calc(12px + 22px + 1ch)}',
+        '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + '])>.dsh-ac-pinwrap{left:12px}',
 
         '[' + LINE_ATTR + '="1"]:hover{background-color:rgba(127,127,127,.10)}',
         '[' + LINE_ATTR + '="1"]:hover::after{color:var(--dsw-alias-label-primary,#fff)}',
@@ -1024,7 +1031,9 @@ window.__ModuleLoader__.load({
     }
 
     const pinBtns = new Map();
-    const PIN_PAD = 28; // 气泡左侧给 📌 腾出的内缩；固定值，不再逐帧量字宽
+    // 气泡左侧给 📌 腾出的内缩：📌 左缘 3px + 22px 宽 + 一个字符宽 = 文字起点，
+    // 与行内那枚用同一套「前一个字符」的间距口径（不再写死 28px）。
+    const PIN_PAD = 'calc(25px + 1ch)';
 
     /**
      * 📌 挂到行/气泡**内部**，位置交给 CSS：不读 getBoundingClientRect、不量文字宽、
@@ -1057,7 +1066,7 @@ window.__ModuleLoader__.load({
       }
       if (flow.getAttribute(PINBOX_ATTR) !== '1') {
         flow.setAttribute(PINBOX_ATTR, '1');
-        flow.style.setProperty('--dsh-ac-pinpad', PIN_PAD + 'px');
+        flow.style.setProperty('--dsh-ac-pinpad', PIN_PAD);
       }
       const keep = new Set();
       for (let i = 0; i < rendered.length; i += 1) {

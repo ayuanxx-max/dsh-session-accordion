@@ -27,12 +27,13 @@
 
 **插件写入的属性**
 
-`data-ac-hidden` `data-ac-line` `data-ac-user` `data-ac-text` `data-ac-time` `data-ac-fresh` `data-ac-pinned` `data-ac-pinbox` `data-ac-day` `data-ac-filtered` `data-ac-hit` `data-ac-theme` `data-chat-turn` `data-chat-flow-kind` `data-active` `data-ft-depth` `data-session-id` `data-session` `data-ft-session` `data-id` `data-ac-for` `data-ac-mount` `data-ac-on` `data-ac-pos`
+`data-ac-hidden` `data-ac-line` `data-ac-user` `data-ac-text` `data-ac-time` `data-ac-fresh` `data-ac-pinned` `data-ac-pinbox` `data-ac-day` `data-ac-filtered` `data-ac-hit` `data-ac-theme` `data-chat-turn` `data-chat-flow-kind` `data-active` `data-ft-depth` `data-session-id` `data-session` `data-ft-session` `data-id` `data-ac-on` `data-ac-for` `data-ac-mount` `data-ac-pos`
 
 **页面全局（脚本可直接读）**
 
 - `__acOwner`
 - `__dshAccordion`
+- `__acAudit`
 - `__acForget`
 - `__acReport`
 - `__acStop`

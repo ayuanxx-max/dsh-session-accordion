@@ -1026,8 +1026,22 @@ window.__ModuleLoader__.load({
         if (pinned.has(id)) rendered[i].setAttribute(PIN_ATTR, '1');
         else rendered[i].removeAttribute(PIN_ATTR);
       }
+      // 这里以前是 safeApply(true)：点一次 = 一次全量 pass（全表扫描 + 日期头 + 布局写），
+      // 真机长会话点几次就卡的根因。钉住只是“这一行换个字形 + 换条属性”，就地改完即可。
+      const btnNow = pinBtns.get(id);
+      if (btnNow !== undefined && btnNow.isConnected) {
+        const glyphNow = pinned.has(id) ? '📌' : '📍';
+        if (btnNow.textContent !== glyphNow) btnNow.textContent = glyphNow;
+        const flagNow = pinned.has(id) ? '1' : '0';
+        if (btnNow.getAttribute('data-ac-on') !== flagNow) {
+          btnNow.setAttribute('data-ac-on', flagNow);
+          btnNow.setAttribute('aria-pressed', pinned.has(id) ? 'true' : 'false');
+        }
+        const labelNow = pinned.has(id) ? t('unpin') : t('pin');
+        btnNow.setAttribute('aria-label', labelNow);
+        btnNow.setAttribute('title', labelNow);
+      }
       saveMem();
-      safeApply(true);
     }
 
     const pinBtns = new Map();
@@ -1077,7 +1091,9 @@ window.__ModuleLoader__.load({
         // 真机的“过程节点 + 消息节点”是同一个 id 的两个兄弟节点；agent 中间交互还会把
         // 轮次行套在轮次行里。两种都只认最外层那一行，否则一圈里会冒出两个 📌。
         if (keep.has(id)) continue;
-        if (user.parentElement !== null && user.parentElement.closest(ITEM_SEL) !== null) continue;
+        // 应用的行是流容器的直接子节点（虚拟列表 + agent 过程块会造出各种嵌套/回收）。
+        // 只认直接子节点：嵌套行、被回收复用到别处的行，一律不挂 📌。
+        if (user.parentElement === null || user.parentElement.closest(ITEM_SEL) !== null) continue;
         keep.add(id);
         const mount = pinMountFor(user, rendered[i].bubble);
         let btn = pinBtns.get(id);
@@ -1116,13 +1132,17 @@ window.__ModuleLoader__.load({
         if (wrap !== null && wrap.parentNode !== null) wrap.parentNode.removeChild(wrap);
         pinBtns.delete(id);
       });
-      // 应用重渲染可能留下孤儿包裹或同一行里第二个 📌：每趟按“登记表”对齐一次。
+      // 应用重渲染 / 虚拟列表回收行元素，都可能留下孤儿包裹，或让旧包裹落到“现在显示
+      // 别的轮次”的行上（真机一圈两个 📌 就是这两种残留）。每趟按“登记表 + 行当前身份”对齐。
       const wraps = flow.querySelectorAll('.dsh-ac-pinwrap');
       for (let i = 0; i < wraps.length; i += 1) {
         const w = wraps[i];
         const b = w.firstElementChild;
         const owner = b === null ? undefined : pinBtns.get(b.getAttribute('data-ac-for'));
-        if (owner === b && b.isConnected) continue;
+        const rowNow = w.closest(ITEM_SEL);
+        const rowId = rowNow === null ? null : rowNow.getAttribute('data-chat-turn');
+        const sameRow = owner === b && b.isConnected && rowId === b.getAttribute('data-ac-for');
+        if (sameRow) continue;
         if (w.parentNode !== null) w.parentNode.removeChild(w);
       }
     }
@@ -1640,6 +1660,28 @@ window.__ModuleLoader__.load({
       return sig;
     }
 
+    // 真机诊断：这一趟 DOM 写完之后视口自己跳了多少（只读 scrollTop，不做任何补偿）。
+    // 出问题时在 GUI 控制台跑一次 __acAudit()，就能分清是插件写的高度带的，还是应用自己滚的。
+    const jumpLog = [];
+    function noteJump(before, scroller) {
+      if (before === null || scroller === null || scroller === undefined) return;
+      const top = scroller.scrollTop;
+      const room = scroller.scrollHeight - scroller.clientHeight;
+      if (room - before < 96) return;         // 本来就在底部：跟底滚是应用自己的行为
+      const d = top - before;
+      if (Math.abs(d) < 24) return;
+      jumpLog.push({ d: Math.round(d), top: Math.round(top), room: Math.round(room), t: Date.now() });
+      if (jumpLog.length > 40) jumpLog.shift();
+      if (typeof window.__acAudit !== 'function') {
+        window.__acAudit = function () {
+          const out = { jump: jumpLog.slice(), counters: {} };
+          for (const k in DBG.counters) out.counters[k] = DBG.counters[k];
+          out.last = { top: scroller.scrollTop, room: scroller.scrollHeight - scroller.clientHeight };
+          return out;
+        };
+      }
+    }
+
     function applyInner(force) {
       // 滚动中：折叠/展开必须照做 —— 推迟只会让“新挂载的行先以全高画出来、下一帧才折”，
       // 流式输出每秒重渲染多次时高度就一涨一缩，右侧滚动条于是来回跳。
@@ -1722,6 +1764,7 @@ window.__ModuleLoader__.load({
       const dbgOn = DBG.on === true;
       const hWhole0 = dbgOn ? flow.scrollHeight : 0;
       const scroller = chatScrollerFor(flow) || scrollWatchedHost;
+      const topBefore = scroller === null || scroller === undefined ? null : scroller.scrollTop;
       // 滚动监听不能只靠 syncPins 顺手装（📌 改成行内锚定后那条路不再负责几何）：
       // 吸附日期头 / 预览抑制 / 滚动静默期都依赖它。
       if (scroller !== null && scroller !== undefined) {
@@ -1848,6 +1891,7 @@ window.__ModuleLoader__.load({
       // “页面不动但右侧滚动条在抖”的来源：插件每 pass 写一次 scrollTop，应用的滚动
       // 监听再回写一次，两边对着写 → 滚动条来回抽。现在插件对滚动位置**只读**，
       // 高度变化引起的视口位移交给浏览器原生滚动锚定（overflow-anchor:auto）。
+      if (!quietNow) noteJump(topBefore, scroller);
       if (dbgOn && flow.scrollHeight !== hWhole0) {
         DBG.counters.hWhole += 1;
         dbg('HW ' + hWhole0 + '->' + flow.scrollHeight);

@@ -228,8 +228,8 @@ window.__ModuleLoader__.load({
         '  position:relative;padding-left:var(--dsh-ac-pinpad,28px)!important}',
         '.dsh-ac-pinwrap{position:absolute;display:flex;align-items:center;justify-content:center;',
         '  width:22px;height:22px;pointer-events:none}',
-        '.dsh-ac-pinwrap[data-ac-mount="bubble"]{left:3px;top:5px}',
-        '.dsh-ac-pinwrap[data-ac-mount="row"]{right:26px;top:50%;transform:translateY(-50%)}',
+        '.dsh-ac-pinwrap[data-ac-mount="bubble"]{left:3px;top:0;height:1.5em;min-height:22px}',
+        '.dsh-ac-pinwrap[data-ac-mount="row"]{right:26px;top:0;bottom:0;height:auto}',
         '[' + LINE_ATTR + '="1"]>.dsh-ac-pinwrap{visibility:visible!important}',
 
         '[' + LINE_ATTR + '="1"]::before{content:attr(' + TIME_ATTR + ');position:absolute;',
@@ -1065,6 +1065,10 @@ window.__ModuleLoader__.load({
         if (user === null || user.isConnected !== true) continue;
         const id = user.getAttribute('data-chat-turn');
         if (id === null) continue;
+        // 真机的“过程节点 + 消息节点”是同一个 id 的两个兄弟节点；agent 中间交互还会把
+        // 轮次行套在轮次行里。两种都只认最外层那一行，否则一圈里会冒出两个 📌。
+        if (keep.has(id)) continue;
+        if (user.parentElement !== null && user.parentElement.closest(ITEM_SEL) !== null) continue;
         keep.add(id);
         const mount = pinMountFor(user, rendered[i].bubble);
         let btn = pinBtns.get(id);
@@ -1103,6 +1107,15 @@ window.__ModuleLoader__.load({
         if (wrap !== null && wrap.parentNode !== null) wrap.parentNode.removeChild(wrap);
         pinBtns.delete(id);
       });
+      // 应用重渲染可能留下孤儿包裹或同一行里第二个 📌：每趟按“登记表”对齐一次。
+      const wraps = flow.querySelectorAll('.dsh-ac-pinwrap');
+      for (let i = 0; i < wraps.length; i += 1) {
+        const w = wraps[i];
+        const b = w.firstElementChild;
+        const owner = b === null ? undefined : pinBtns.get(b.getAttribute('data-ac-for'));
+        if (owner === b && b.isConnected) continue;
+        if (w.parentNode !== null) w.parentNode.removeChild(w);
+      }
     }
 
     /* ---- A：时间线（日期分组吸头 / 连接线 / hover 预览） ------------------ */
@@ -1797,7 +1810,10 @@ window.__ModuleLoader__.load({
       const layoutSig = layoutSignature(rendered, pinnedIds);
       const layoutSame = layoutSig === lastLayoutSig;
       lastLayoutSig = layoutSig;
-      if (!layoutSame && !quietNow) applyDays(flow, rendered);
+      // 这里以前写成 `!layoutSame && !quietNow`：滚动中（含“加载更早”那一段）先不插日期头，
+      // 等滚停再补 —— 补的那一刻会在视口上方凭空长高一截，画面就往下跳回已经翻过的内容。
+      // 插入量很小，交给浏览器原生滚动锚定（overflow-anchor:auto）比延后补更稳。
+      if (!layoutSame) applyDays(flow, rendered);
       const daysAfter = dbgOn ? flow.querySelectorAll('[' + DAY_ATTR + ']').length : 0;
       const hAfter = dbgOn ? flow.scrollHeight : 0;
       if (dbgOn && daysAfter > daysBefore) DBG.counters.daysAdd += daysAfter - daysBefore;

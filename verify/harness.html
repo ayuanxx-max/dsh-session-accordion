@@ -1453,6 +1453,102 @@ var checks = {
     });
   }
 
+  ,
+  /* 报障②：agent 中间交互那一圈会冒出两个 📌，钉住也跟着乱。
+     规则要钉死：一个 data-chat-turn 只许一个 📌；嵌套在轮次行里面的行不挂 📌。 */
+  pinOnePerTurn: function () {
+    helpers.seed(8, 2);
+    return wait(520).then(function () {
+      var gs = groups();
+      var host = userOf(gs[gs.length - 1]);
+      // 造一个嵌套在轮次行里的“中间交互”行（真机里 agent 的过程块就长这样）
+      var nest = document.createElement('div');
+      nest.setAttribute('data-chat-turn', 'nested-proc');
+      nest.innerHTML = '<div class="msg"><div class="_bubble_h">tool call · inner</div></div>';
+      host.appendChild(nest);
+      return wait(520).then(function () {
+        var pins = document.querySelectorAll('.dsh-ac-pin');
+        var byId = {};
+        var dup = [];
+        var nested = [];
+        var orphan = [];
+        for (var i = 0; i < pins.length; i += 1) {
+          var id = pins[i].getAttribute('data-ac-for');
+          byId[id] = (byId[id] || 0) + 1;
+          if (byId[id] > 1) dup.push(id);
+          if (id === 'nested-proc') nested.push(id);
+          if (pins[i].closest('[data-chat-turn]') === null) orphan.push(id);
+        }
+        return { ok: dup.length === 0 && nested.length === 0 && orphan.length === 0,
+                 detail: { pins: pins.length, turns: gs.length, dup: dup.slice(0, 4),
+                           nested: nested.slice(0, 2), orphan: orphan.slice(0, 4) } };
+      });
+    });
+  },
+
+  /* 报障③：📌 要相对行盒子垂直居中，不受应用上下 padding 不等的影响。 */
+  pinRowCentered: function () {
+    helpers.seed(6, 2);
+    return wait(520).then(function () {
+      var gs = groups();
+      var row = userOf(gs[1]);
+      // 模拟真机：应用给行加了上下不对称的 padding
+      row.style.paddingTop = '9px';
+      row.style.paddingBottom = '0px';
+      var bubble = row.querySelector('[class*="_bubble"]');
+      if (bubble !== null) bubble.appendChild(document.createTextNode(' · bump'));
+      return wait(420).then(function () {
+        var btn = pinOf(row);
+        if (btn === null) return { ok: false, detail: 'no pin' };
+        var rr = row.getBoundingClientRect();
+        var br = btn.getBoundingClientRect();
+        var delta = Math.abs((br.top + br.height / 2) - (rr.top + rr.height / 2));
+        return { ok: delta <= 2,
+                 detail: { delta: Math.round(delta * 10) / 10, rowH: Math.round(rr.height),
+                           pinY: Math.round(br.top + br.height / 2), rowY: Math.round(rr.top + rr.height / 2) } };
+      });
+    });
+  },
+
+  /* 报障①：往上翻页加载更早时，视口不能自己往下跳。
+     要点：更早的那一批必须落在**别的日期**上，才会新增日期头；旧实现把这根日期头
+     推迟到滚停之后补插，补的那一刻视口上方长高 → 画面往下跳。 */
+  olderNoJump: function () {
+    helpers.seed(18, 3);
+    return wait(620).then(function () {
+      var sc = document.getElementById('scroll');
+      var gs = groups();
+      var marker = userOf(gs[9]);
+      sc.scrollTop = Math.max(0, marker.offsetTop - 40);
+      sc.dispatchEvent(new Event('scroll'));
+      return wait(60).then(function () {
+        var y0 = marker.getBoundingClientRect().top;
+        var days0 = document.querySelectorAll('[data-ac-day]').length;
+        // 用与 seed 相同的结构（过程节点 + 消息节点），否则行都不会被识别成一轮，
+        // 也就不会新增日期头，这个用例就白跑了。
+        var older = [
+          buildTurn('old-a', '更早 A', '2026-10-18 09:00', 3),
+          buildTurn('old-b', '更早 B', '2026-10-18 09:20', 3),
+          buildTurn('old-c', '更早 C', '2026-10-17 21:00', 3)
+        ];
+        for (var i = older.length - 1; i >= 0; i -= 1) flow.insertBefore(older[i], flow.firstChild);
+        return wait(780).then(function () {
+          var y1 = marker.getBoundingClientRect().top;
+          var days1 = document.querySelectorAll('[data-ac-day]').length;
+          var d = Math.round(Math.abs(y1 - y0));
+          var keys = Array.prototype.map.call(document.querySelectorAll('[data-ac-day]'), function (e) {
+            return e.getAttribute('data-ac-day');
+          });
+          // 两条一起断：① 更早那两天必须补上日期头（不能因为“滚动静默期”把签名吃掉就永远不插）
+          //           ② 补插发生在视口上方，也不能把画面顶下去
+          return { ok: days1 > days0 && d <= 2,
+                   detail: { y0: Math.round(y0), y1: Math.round(y1), drift: d,
+                             days0: days0, days1: days1, keys: keys } };
+        });
+      });
+    });
+  }
+
 };
 
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }

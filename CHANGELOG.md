@@ -1,6 +1,30 @@
-# Changelog · 更新记录
-
 ## 未发布（待口令发版）
+
+**2026-11-19 · 三条真机报障：加载更早时视口回跳 / 一圈两个 📌 / 📌 不居中**
+
+- ① 往上翻页加载更早时，画面自己往下跳回刚翻过的内容，新出现的行与 📌 又闪一遍。
+  根因：`applyDays()` 的调用条件是 `!layoutSame && !quietNow`，但 `lastLayoutSig` **在跳过之前
+  就已经更新**。于是"滚动静默期"（含加载更早那一段）里到达的新行签名被吃掉 → 这批日期头当场不插，
+  之后随便一次别的变化才补插；补插发生在视口上方 → 画面往下跳。改成 `!layoutSame` 就插，
+  高度变化交给浏览器原生滚动锚定。
+  证据：`older-no-jump` —— 改前 `days0=1 → days1=1`（更早两天压根没补日期头），改后
+  `1 → 3`（`10-18/10-17/11-04`），同时 `drift 0`。
+- ② agent 中间交互那一圈冒出两个 📌、钉住逻辑跟着乱。
+  根因：`syncPins()` 只按 `data-chat-turn` 登记按钮，一没判"同 id 的兄弟节点"（真机的过程节点 +
+  消息节点就是同一个 id），二没判"轮次行里嵌套的轮次行"（agent 过程块）。两者都会被当成独立行，
+  于是同一圈出现第二个 📌，点哪个都会把 id 写进同一份 pinned 集合。
+  改法：同 id 只认第一行；`parentElement.closest(ITEM_SEL)` 命中的嵌套行不挂 📌；每趟按登记表
+  清掉应用重渲染留下的孤儿包裹。
+  证据：`pin-one-per-turn` —— 改前 `pins:9 / turns:8 / nested:["nested-proc"]`，改后
+  `pins:8 / turns:8 / dup:[] / nested:[] / orphan:[]`。
+- ③ 📌 在行里不是上下居中。
+  改法：行内包裹从 `top:50%;translateY(-50%)`（依赖行盒子内边距上下对称）改成
+  `top:0;bottom:0;height:auto` 铺满整行 + flex 居中；气泡内那枚从固定 `top:5px` 改成
+  `top:0;height:1.5em;min-height:22px`，跟着第一行行高走。
+  证据：`pin-row-centered`（行上加 9px/0 的不对称 padding，📌 中心与行盒子中心差 `0px`）、
+  `pin-geometry-open` 仍 `topInset:0 / inset:3 / pad:28`。
+
+# Changelog · 更新记录
 
 **2026-11-18 · 📌 从「浮层算坐标」改成「行内 CSS 锚定」，并收掉每趟全页按钮扫描**
 

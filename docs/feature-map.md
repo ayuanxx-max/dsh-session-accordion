@@ -8,7 +8,7 @@
 | 项 | 值 |
 | --- | --- |
 | 名称 | `dsh-session-accordion` |
-| 版本 | `3.1.1` |
+| 版本 | `3.1.2` |
 | 说明 | DSH Web chat turn accordion: every interaction folds into one line, only the newest turn opens, and session switches or new turns reset the open state. |
 | 入口 | `./index.js`, `./client.js` |
 | DSH 形态 | {"bundle": {"patch": "./cordis.patch.yml"}, "client": {"platform": "web", "immediately": true, "inject": []}} |
@@ -27,7 +27,7 @@
 
 **插件写入的属性**
 
-`data-ac-hidden` `data-ac-line` `data-ac-user` `data-ac-text` `data-ac-time` `data-ac-fresh` `data-ac-pinned` `data-ac-pinbox` `data-ac-day` `data-ac-filtered` `data-ac-hit` `data-ac-theme` `data-chat-turn` `data-chat-flow-kind` `data-active` `data-ft-depth` `data-session-id` `data-session` `data-ft-session` `data-id` `data-ac-pos` `data-ac-for` `data-ac-on`
+`data-ac-hidden` `data-ac-line` `data-ac-user` `data-ac-text` `data-ac-time` `data-ac-fresh` `data-ac-pinned` `data-ac-pinbox` `data-ac-day` `data-ac-filtered` `data-ac-hit` `data-ac-theme` `data-chat-turn` `data-chat-flow-kind` `data-active` `data-ft-depth` `data-session-id` `data-session` `data-ft-session` `data-id` `data-ac-for` `data-ac-mount` `data-ac-on` `data-ac-pos`
 
 **页面全局（脚本可直接读）**
 
@@ -82,6 +82,7 @@
 | `perf-scroll-stream` | `verify/scenarios/perf-scroll-stream.json` | 4 | line-contract, only-newest-expanded, no-scroll-writes, no-harness-errors | {"maxWorstFrameMs": 60, "maxLongTaskWorstMs": 120} |
 | `accordion-phase2` | `verify/scenarios/phase2.json` | 1 | search-stale, stop-restores | - |
 | `accordion-phase3` | `verify/scenarios/phase3.json` | 1 | idle-skip, poison-row, stop-clears-chrome | - |
+| `accordion-pin-fresh` | `verify/scenarios/pin-fresh.json` | 1 | pin-fresh-stable, pin-scroll-reads, pin-sync-reads | - |
 | `accordion-regression` | `verify/scenarios/regression.json` | 0 | same-length-summary, expand-survives-rerender, session-switch-colliding-ids, stamp-from-native-clock, keyboard-toggle, fmt-old-ms | - |
 | `scroll-jank` | `verify/scenarios/scroll-jank.json` | 3 | no-scroll-writes, only-newest-expanded, line-contract, pin-scroll-geometry, scroll-stability, scroll-up-keeps-expansion, identity-stable | {"maxWorstFrameMs": 250, "maxLongTaskWorstMs": 250} |
 | `accordion-session-switch` | `verify/scenarios/session-switch.json` | 1 | switch-from-1-turn, only-newest-expanded | - |

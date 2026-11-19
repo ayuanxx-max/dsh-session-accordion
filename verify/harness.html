@@ -862,71 +862,53 @@ var checks = {
     });
   },
 
+  /* 折叠行：📌 现在是行的一部分（不再挂在浮层上），位置由 CSS 落在
+     「摘要文字右边界（right:62）与折叠箭头（right:9..21）之间」的空档里，垂直居中。 */
   pinGeometry: function () {
     var u = userOf(groups()[0]);
     var btn = pinOf(u);
+    if (btn === null) return { ok: false, detail: 'no pin' };
     return wait(150).then(function () {
       var row = u.getBoundingClientRect();
       var br = btn.getBoundingClientRect();
-      var ctx = document.createElement('canvas').getContext('2d');
-      var cs = window.getComputedStyle(u, '::after');
-      ctx.font = (cs.fontWeight || '400') + ' ' + (cs.fontSize || '12px') + ' ' + (cs.fontFamily || 'sans-serif');
-      var tw = ctx.measureText(u.getAttribute('data-ac-text') || '').width;
-      var ch = ctx.measureText('0').width;
-      var endX = Math.min(row.left + 104 + tw, row.right - 62);
-      var wantX = Math.min(endX + ch + 11, row.right - 34);
-      var gotX = br.left + br.width / 2;
-      var gotY = br.top + br.height / 2;
       var rowY = row.top + row.height / 2;
+      var gotY = br.top + br.height / 2;
       return {
-        ok: br.width > 0 && Math.abs(gotY - rowY) < 2 && Math.abs(gotX - wantX) < 3,
-        detail: { gotX: gotX, wantX: wantX, gotY: gotY, rowY: rowY, w: br.width, h: br.height, textLen: (u.getAttribute('data-ac-text') || '').length, rowTop: row.top, rowH: row.height, btnTop: br.top, btnL: br.left, styleTop: btn.style.top, styleLeft: btn.style.left, layer: (function () { var l = btn.parentNode.getBoundingClientRect(); return { t: l.top, l: l.left }; }()), line: u.getAttribute('data-ac-line') }
+        ok: br.width > 0 && u.contains(btn) && Math.abs(gotY - rowY) < 2 &&
+            br.left >= row.right - 63 && br.right <= row.right - 20 && Math.abs(br.width - 22) <= 1,
+        detail: { inRow: u.contains(btn), gotY: gotY, rowY: rowY, w: br.width, h: br.height,
+                  rightInset: Math.round(row.right - br.right), leftInset: Math.round(br.left - row.right) }
       };
     });
   },
+
+  /* 展开行：📌 长在气泡内部左缘，与第一行文字同高；气泡用 --dsh-ac-pinpad 让出左侧 28px，
+     图钉整体落在内缩里，所以不压字、也不会随文字量变化而跑。 */
   pinGeometryOpen: function () {
     var gs = groups();
     var u = null;
     for (var i = 0; i < gs.length; i += 1) {
       var cand = userOf(gs[i]);
-      if (cand.getAttribute('data-ac-line') !== '1' && cand.querySelector('[class*="_bubble"]') !== null) { u = cand; break; }
+      if (cand.getAttribute('data-ac-line') !== '1' && cand.querySelector('[class*="_bubble"]') !== null) u = cand;
     }
     if (u === null) return { ok: false, detail: 'no expanded row' };
     var btn = pinOf(u);
     if (btn === null) return { ok: false, detail: 'no pin for expanded row' };
     return wait(150).then(function () {
       var bubble = u.querySelector('[class*="_bubble"]');
-      var walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT, null);
-      var node = walker.nextNode();
-      var tx = null;
-      var ty = null;
-      var guard = 0;
-      while (node !== null && guard < 200) {
-        guard += 1;
-        if (String(node.nodeValue || '').replace(/\s+/g, '') !== '') {
-          var rng = document.createRange();
-          rng.setStart(node, 0); rng.setEnd(node, 1);
-          var rr = rng.getBoundingClientRect();
-          if (rr.width > 0 && rr.height > 0) { tx = rr.left; ty = rr.top + rr.height / 2; break; }
-        }
-        node = walker.nextNode();
-      }
-      if (tx === null) return { ok: false, detail: 'no text point' };
-      var ctx = document.createElement('canvas').getContext('2d');
-      var cs = window.getComputedStyle(bubble);
-      ctx.font = (cs.fontWeight || '400') + ' ' + (cs.fontSize || '12px') + ' ' + (cs.fontFamily || 'sans-serif');
-      var ch = ctx.measureText('0').width;
-      var wantX = tx - ch - 11;
+      var bbr = bubble.getBoundingClientRect();
       var br = btn.getBoundingClientRect();
-      var gotX = br.left + br.width / 2;
-      var gotY = br.top + br.height / 2;
+      var pad = parseFloat(window.getComputedStyle(bubble).paddingLeft) || 0;
       return {
-        ok: br.width > 0 && Math.abs(gotX - wantX) < 3 && Math.abs(gotY - ty) < 2 && br.left >= bubble.getBoundingClientRect().left,
-        inside: br.left - bubble.getBoundingClientRect().left,
-        detail: { gotX: gotX, wantX: wantX, gotY: gotY, textY: ty, textX: tx, ch: ch, w: br.width, h: br.height, layer: btn.parentNode.tagName }
+        ok: br.width > 0 && bubble.contains(btn) && Math.abs(br.width - 22) <= 1 &&
+            br.left >= bbr.left - 0.5 && br.right <= bbr.left + pad + 0.5 &&
+            br.top >= bbr.top - 1 && br.bottom <= bbr.top + 40 && pad >= 20,
+        detail: { inBubble: bubble.contains(btn), pad: pad, inset: Math.round(br.left - bbr.left),
+                  topInset: Math.round(br.top - bbr.top), w: br.width, h: br.height }
       };
     });
   },
+
   /** 滚动过程中：折叠行数/日期头/内容高度都不能变，且不能弹出"预览会话"。 */
   scrollStability: function () {
     helpers.seed(12, 2);
@@ -1198,6 +1180,191 @@ var checks = {
     return { ok: (window.__acErrors || []).length === 0 && window.__ModuleLoader__.loaded.indexOf('dsh-session-accordion') >= 0,
              detail: { errors: window.__acErrors || [], loaded: window.__ModuleLoader__.loaded } };
   }
+  ,
+  /* ------------------------------------------------------------------ *
+   * 图钉（📌）的时序与开销：用户症状 = 新消息发出后看不见图钉，过几秒
+   * 出现一次“占位跳动”，点一下才显出图标；滚动/操作时轻微卡顿。
+   * 这两条按帧取样，能抓到“延迟出现”和“位置被事后校正”两件事。
+   * ------------------------------------------------------------------ */
+  pinFreshStable: function () {
+    helpers.seed(3, 3);
+    return wait(340).then(function () {
+      helpers.addTurn('fresh', '刚发出去的一条新问题，用来验证图钉是否立刻出现、并且不挪位置');
+      var seenAt = -1;
+      var inRow = false;
+      var maxDelta = 0;
+      var prev = null;
+      var visible = false;
+      var i = 0;
+      function tick() {
+        i += 1;
+        var row = document.querySelector('[data-chat-turn="fresh"][data-ac-user="1"]');
+        var btn = document.querySelector('.dsh-ac-pin[data-ac-for="fresh"]');
+        // 结构不变式：📌 必须长在自己的行里（CSS 锚定 = 天然跟着行，不会滞后于滚动）
+        if (btn !== null) inRow = inRow || (row !== null && row.contains(btn));
+        if (row !== null && btn !== null) {
+          var rb = row.getBoundingClientRect();
+          var bb = btn.getBoundingClientRect();
+          if (bb.width > 0 && rb.height > 0) {
+            if (seenAt < 0) seenAt = i;
+            var cur = { dx: bb.left - rb.left, dy: bb.top - rb.top };
+            if (prev !== null) {
+              maxDelta = Math.max(maxDelta, Math.abs(cur.dx - prev.dx), Math.abs(cur.dy - prev.dy));
+            }
+            prev = cur;
+            var op = parseFloat(window.getComputedStyle(btn).opacity);
+            if (op > 0.2 && bb.top >= rb.top - 2 && bb.bottom <= rb.bottom + 2) visible = true;
+          }
+        }
+        if (i < 48) return window.requestAnimationFrame(tick);
+        return null;
+      }
+      return new Promise(function (resolve) {
+        window.requestAnimationFrame(tick);
+        var poll = window.setInterval(function () {
+          if (i >= 48) {
+            window.clearInterval(poll);
+            resolve({ ok: seenAt > 0 && seenAt <= 3 && maxDelta <= 1.5 && visible && inRow,
+                      detail: { seenAtFrame: seenAt, maxDelta: Math.round(maxDelta * 100) / 100,
+                                visible: visible, inRow: inRow, frames: i } });
+          }
+        }, 40);
+      });
+    });
+  },
+
+  pinScrollReads: function () {
+    helpers.seed(120, 6);
+    var scroller = document.getElementById('scroll');
+    function measure() {
+      var reads = 0;
+      var gbcr = Element.prototype.getBoundingClientRect;
+      var gcs = window.getComputedStyle;
+      /* 全页计数：钉住开关只影响 📌 自己，不该让任何别的组件多读一次布局 */
+      Element.prototype.getBoundingClientRect = function () { reads += 1; return gbcr.call(this); };
+      window.getComputedStyle = function () { reads += 1; return gcs.apply(window, arguments); };
+      var steps = [120, 160, 240, -180, -320, 260];
+      var k = 0;
+      function one() {
+        if (k >= steps.length) {
+          Element.prototype.getBoundingClientRect = gbcr;
+          window.getComputedStyle = gcs;
+          return Promise.resolve(reads);
+        }
+        helpers.scrollStep(steps[k]);
+        k += 1;
+        return wait(90).then(one);
+      }
+      return one();
+    }
+    /* 同一配置连测两次取小值：让“首屏残余工作”落到热身那次，比较的是稳态开销。 */
+    function run(config) {
+      window.__acConfig({ pin: config });
+      scroller.scrollTop = 0;
+      return wait(260).then(measure).then(function (a) {
+        scroller.scrollTop = 0;
+        return wait(200).then(measure).then(function (b) {
+          return Math.min(a, b);
+        });
+      });
+    }
+    return wait(700).then(function () {
+      return run(false).then(function (off) {
+        return run(true).then(function (on) {
+          // 钉住特性不该给滚动这条路加布局读取；留 20 次余量给其它监听
+          return { ok: on - off <= 20,
+                   detail: { readsWithPinOff: off, readsWithPinOn: on, delta: on - off } };
+        });
+      });
+    });
+  }
+  
+
+  ,
+  zzProbe: function () {
+    helpers.seed(60, 6);
+    var tally = {};
+    var gbcr = Element.prototype.getBoundingClientRect;
+    var gcs = window.getComputedStyle;
+    var flowEl = document.getElementById('flow');
+    function inRow(node) {
+      return node instanceof Element && flowEl.contains(node) && node.closest('[data-chat-turn]') !== null;
+    }
+    function note(kind, node) {
+      var st = String(new Error().stack || '').split('\n');
+      var key = kind + ':' + (node ? (node.className || node.tagName) : '?').slice(0, 18) + ' | ' +
+                st.slice(2, 4).join(' | ').replace(/https?:\/\/[^\s)]*/g, '').slice(0, 130);
+      tally[key] = (tally[key] || 0) + 1;
+    }
+    Element.prototype.getBoundingClientRect = function () { if (inRow(this)) note('rect', this); return gbcr.call(this); };
+    window.getComputedStyle = function (el) { if (inRow(el)) note('style', el); return gcs.apply(window, arguments); };
+    function fin() {
+      Element.prototype.getBoundingClientRect = gbcr;
+      window.getComputedStyle = gcs;
+      var top = Object.keys(tally).sort(function (a, b) { return tally[b] - tally[a]; }).slice(0, 8)
+        .map(function (kk) { return tally[kk] + ' x ' + kk; });
+      return Promise.resolve({ ok: true, detail: { top: top } });
+    }
+    function one() {
+      var k = 0;
+      var steps = [150, 220, 260];
+      function step() {
+        if (k >= steps.length) return fin();
+        helpers.scrollStep(steps[k]); k += 1;
+        return wait(100).then(step);
+      }
+      return step();
+    }
+    return wait(700).then(function () { window.__acConfig({ pin: true }); return wait(300).then(one); });
+  }
+
+  ,
+  /* 流式/新行触发的 min 次重排里，插件在「轮次行内部」读了几次布局。
+     旧版 📌 每行都要 getBoundingClientRect + getComputedStyle(::after) 现量，
+     这条就是它的账：开钉住 vs 关钉住的差值必须 ≈0。 */
+  pinSyncReads: function () {
+    helpers.seed(40, 4);
+    function measure() {
+      var reads = 0;
+      var flowEl = document.getElementById('flow');
+      var gbcr = Element.prototype.getBoundingClientRect;
+      var gcs = window.getComputedStyle;
+      function inRow(node) {
+        return node instanceof Element && flowEl.contains(node) && node.closest('[data-chat-turn]') !== null;
+      }
+      Element.prototype.getBoundingClientRect = function () { if (inRow(this)) reads += 1; return gbcr.call(this); };
+      window.getComputedStyle = function (el) { if (inRow(el)) reads += 1; return gcs.apply(window, arguments); };
+      var b = flowEl.querySelectorAll('[class*="_bubble"]');
+      var bubble = b[b.length - 1];
+      var k = 0;
+      function one() {
+        if (k >= 3) {
+          Element.prototype.getBoundingClientRect = gbcr;
+          window.getComputedStyle = gcs;
+          return Promise.resolve(reads);
+        }
+        bubble.appendChild(document.createTextNode(' · token' + k));
+        k += 1;
+        return wait(120).then(one);
+      }
+      return one();
+    }
+    function run(config) {
+      window.__acConfig({ pin: config });
+      return wait(260).then(measure).then(function (a) {
+        return wait(200).then(measure).then(function (bb) { return Math.min(a, bb); });
+      });
+    }
+    return wait(600).then(function () {
+      return run(false).then(function (off) {
+        return run(true).then(function (on) {
+          return { ok: on - off <= 8,
+                   detail: { readsWithPinOff: off, readsWithPinOn: on, delta: on - off } };
+        });
+      });
+    });
+  }
+
 };
 
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }

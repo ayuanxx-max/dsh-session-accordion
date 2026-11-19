@@ -223,9 +223,14 @@ window.__ModuleLoader__.load({
         '[' + PIN_ATTR + '="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#6f8cff)}',
         '[' + PIN_ATTR + '="1"][' + LINE_ATTR + '="1"]{background:rgba(111,140,255,.12)}',
 
-        /* 📌 画在气泡内部：只在钉住特性开启时加左侧内缩，变量由 syncPins 按字号算 */
+        /* 📌 挂在行/气泡内部，位置全交给 CSS：不量文字、不算坐标、不跟滚动 */
         '[' + PINBOX_ATTR + '="1"] [' + USER_ATTR + '="1"] [class*="_bubble"]{',
-        '  padding-left:var(--dsh-ac-pinpad,0px)!important}',
+        '  position:relative;padding-left:var(--dsh-ac-pinpad,28px)!important}',
+        '.dsh-ac-pinwrap{position:absolute;display:flex;align-items:center;justify-content:center;',
+        '  width:22px;height:22px;pointer-events:none;z-index:6}',
+        '.dsh-ac-pinwrap[data-ac-mount="bubble"]{left:3px;top:5px}',
+        '.dsh-ac-pinwrap[data-ac-mount="row"]{right:26px;top:50%;transform:translateY(-50%)}',
+        '[' + LINE_ATTR + '="1"]>.dsh-ac-pinwrap{visibility:visible!important}',
 
         '[' + LINE_ATTR + '="1"]::before{content:attr(' + TIME_ATTR + ');position:absolute;',
         '  left:8px;top:50%;transform:translateY(-50%);width:86px;text-align:center;',
@@ -267,13 +272,11 @@ window.__ModuleLoader__.load({
         '.dsh-ac-find:hover,.dsh-ac-find[aria-pressed="true"]{opacity:1}',
         '[' + HIT_ATTR + '="1"]{box-shadow:inset 0 0 0 1px rgba(255,196,0,.55)}',
         '[data-ac-user="1"]{position:relative}',
-        '.dsh-ac-pin{position:absolute;left:0;top:0;width:22px;height:22px;margin:0;padding:0;border:0;',
-        '  transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;',
+        '.dsh-ac-pin{position:static;width:22px;height:22px;margin:0;padding:0;border:0;',
+        '  display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;',
         '  font-size:13px;line-height:1;cursor:pointer;opacity:.45;background:transparent;color:inherit;',
         '  border-radius:6px;transition:opacity .12s ease,background-color .12s ease}',
-        '.dsh-ac-pin:hover{opacity:1;background:rgba(127,127,127,.18)}',
-        '.dsh-ac-pinlayer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:60}',
-        '.dsh-ac-pinlayer .dsh-ac-pin{pointer-events:auto}',
+        '.dsh-ac-pin:hover,.dsh-ac-pin:focus-visible{opacity:1;background:rgba(127,127,127,.18);outline:none}',
         '.dsh-ac-pin[data-ac-on="1"]{opacity:1}',
         '.dsh-ac-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
         '[data-ac-theme="light"] .dsh-ac-preview{box-shadow:0 8px 24px rgba(0,0,0,.14);border-color:rgba(0,0,0,.12)}',
@@ -712,6 +715,8 @@ window.__ModuleLoader__.load({
     }
 
     let lastFindGeom = '';
+    let lastFindBase = '';
+    let lastFindRight = 0;
 
     function clearFindGeom() {
       try {
@@ -723,6 +728,8 @@ window.__ModuleLoader__.load({
         root.removeProperty('--ac-q-bottom');
       } catch (err) { /* 拿不到根样式就跳过 */ }
       lastFindGeom = '';
+      lastFindBase = '';
+      lastFindRight = 0;
       sendBtnCache = null;
     }
 
@@ -751,27 +758,37 @@ window.__ModuleLoader__.load({
       }
       // 与发送箭头同尺寸、右边缘对齐，整体贴在箭头正上方 6px（会话框右上那一格）
       const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      let right = Math.round(vw - r.right);
       const center = r.top - 6 - size / 2;
-      // 真实输入框在发送箭头左边可能还有别的按钮（语音/附件/停止）：撞上就向左让开，
-      // 少一次重叠比多一次查询划算，而且只在几何真变时才扫。
-      for (let guard = 0; guard < 3; guard += 1) {
-        const slotRight = vw - right;
-        const slotLeft = slotRight - size;
-        let shift = 0;
-        const btns = document.querySelectorAll('button');
-        for (let i = 0; i < btns.length; i += 1) {
-          const other = btns[i];
-          if (other === sendBtnCache || other.id === 'dsh-ac-find') continue;
-          const br = other.getBoundingClientRect();
-          if (br.width < 12 || br.height < 12) continue;
-          if (Math.abs(br.top + br.height / 2 - center) > size) continue;
-          if (br.right <= slotLeft + 1 || br.left >= slotRight - 1) continue;
-          shift = Math.round(slotRight - br.left) + 6;
-          break;
+      // 真实输入框在发送箭头左边可能还有别的按钮（语音/附件/停止）：撞上就向左让开。
+      // 这一扫曾经是「每趟 × 全页面 button」——📌 改成行内真按钮后，一屏 120 行就多 120 次
+      // 布局读取。现在只在「箭头几何 / 工具条按钮数」真变时才扫，而且只扫箭头所在工具条。
+      const bar = sendBtnCache !== null && sendBtnCache.parentElement !== null
+        ? sendBtnCache.parentElement : document.body;
+      const base = Math.round(r.left) + '|' + Math.round(r.top) + '|' + size + '|' + vw + '|' + vh
+        + '|' + bar.querySelectorAll('button').length;
+      let right = lastFindRight > 0 ? lastFindRight : Math.round(vw - r.right);
+      if (base !== lastFindBase) {
+        lastFindBase = base;
+        right = Math.round(vw - r.right);
+        for (let guard = 0; guard < 3; guard += 1) {
+          const slotRight = vw - right;
+          const slotLeft = slotRight - size;
+          let shift = 0;
+          const btns = bar.querySelectorAll('button');
+          for (let i = 0; i < btns.length; i += 1) {
+            const other = btns[i];
+            if (other === sendBtnCache || other.id === 'dsh-ac-find' || other.classList.contains('dsh-ac-pin')) continue;
+            const br = other.getBoundingClientRect();
+            if (br.width < 12 || br.height < 12) continue;
+            if (Math.abs(br.top + br.height / 2 - center) > size) continue;
+            if (br.right <= slotLeft + 1 || br.left >= slotRight - 1) continue;
+            shift = Math.round(slotRight - br.left) + 6;
+            break;
+          }
+          if (shift <= 0) break;
+          right += shift;
         }
-        if (shift <= 0) break;
-        right += shift;
+        lastFindRight = right;
       }
       const bottom = Math.round(vh - center - size / 2);
       const qBottom = Math.round(vh - center - 15);
@@ -1004,296 +1021,84 @@ window.__ModuleLoader__.load({
       safeApply(true);
     }
 
-    let pinLayerEl = null;
-    let pinLayerHost = null;
     const pinBtns = new Map();
-    let pinHostNode = null;
-    let pinHostSerial = 0;
-    let chCache = { font: '', w: 0 };
-    let measureCtx = null;
+    const PIN_PAD = 28; // 气泡左侧给 📌 腾出的内缩；固定值，不再逐帧量字宽
 
-    function ctx2d() {
-      if (measureCtx === null) measureCtx = document.createElement('canvas').getContext('2d');
-      return measureCtx;
+    /**
+     * 📌 挂到行/气泡**内部**，位置交给 CSS：不读 getBoundingClientRect、不量文字宽、
+     * 不算坐标、不跟滚动同步。
+     *
+     * 旧实现把按钮画在滚动容器里的浮层上，位置靠 Range/getComputedStyle(::after) 现量，
+     * 所以一屏 120 行就要几百次强制重排；行高晚一步定下来（流式、图片、日期头）时，
+     * 按钮先落在旧坐标上，要等 120ms 兜底那次“校正”才归位 —— 真机上就是
+     * “图钉过几秒冒出来 / 点一下才显形 / 滚动时轻微跳”。
+     */
+    function pinMountFor(user, bubble) {
+      if (user.getAttribute(LINE_ATTR) === '1') return { host: user, kind: 'row' };
+      if (bubble !== null && bubble !== undefined) return { host: bubble, kind: 'bubble' };
+      return { host: user, kind: 'row' };
     }
 
-    function fontOf(cs) {
-      return (cs.fontStyle || 'normal') + ' ' + (cs.fontWeight || '400') + ' ' +
-        (cs.fontSize || '12px') + ' ' + (cs.fontFamily || 'sans-serif');
-    }
-
-    /** 1 个字符宽（按字体缓存，避免每行重复 measureText）。 */
-    function chWidthOf(font) {
-      if (font === chCache.font && chCache.w > 0) return chCache.w;
-      let w = 7;
-      try {
-        const ctx = ctx2d();
-        ctx.font = font;
-        w = ctx.measureText('0').width || 7;
-      } catch (err) { w = 7; }
-      chCache = { font, w };
-      return w;
-    }
-
-    /** 从行往上找真正的滚动容器（flow 本身常常是 display:contents，没有盒子）。 */
-    function scrollHostOf(el) {
-      let node = el === null ? null : el.parentElement;
-      while (node !== null && node !== document.body && node !== document.documentElement) {
-        let cs = null;
-        try { cs = window.getComputedStyle(node); } catch (err) { cs = null; }
-        if (cs !== null && cs.overflowY !== 'visible' && cs.overflowY !== 'hidden') return node;
-        node = node.parentElement;
-      }
-      return null;
-    }
-
-    /** 钉住层挂进滚动容器：随内容原生滚动，滚动时不需要任何 JS 重排。 */
-    function pinLayer(host) {
-      if (pinLayerEl === null) {
-        pinLayerEl = document.createElement('div');
-        pinLayerEl.className = 'dsh-ac-pinlayer';
-      }
-      if (pinLayerHost !== host || pinLayerEl.parentNode !== host) {
-        pinLayerHost = host;
-        while (pinLayerEl.firstChild !== null) pinLayerEl.removeChild(pinLayerEl.firstChild);
+    function syncPins(flow, rendered) {
+      if (flow === null || rendered === null) return;
+      if (CFG.pin !== true) {
+        pinBtns.forEach(function (btn) {
+          const wrap = btn.parentNode;
+          if (wrap !== null && wrap.parentNode !== null) wrap.parentNode.removeChild(wrap);
+        });
         pinBtns.clear();
-        // 显式把父容器变成包含块：否则层的定位基准会落到更外层，和行坐标对不上（错位根因）。
-        if (host !== document.body) {
-          try {
-            if (window.getComputedStyle(host).position === 'static') {
-              host.style.position = 'relative';
-              host.setAttribute('data-ac-pos', '1');
-            }
-            // 不要碰 overflow-anchor：应用自己设的值（多半是 none）才是它对滚动位置的控制权。
-            // 强行改成 auto 会让浏览器在 React 整体重建列表时重挑锚点，
-            // 锚点一丢就落到列表末尾 —— 表现就是“往上滚，页面突然弹到底部”，而且不留任何 scrollTop 写记录。
-          } catch (err) { /* 拿不到样式就按现有包含块 */ }
-        }
-        host.appendChild(pinLayerEl);
-      }
-      return pinLayerEl;
-    }
-
-    const PIN_HALF = 11; // 按钮 22px 的一半
-
-    /** 气泡里第一个可见字符的位置（client 坐标）；取不到就退回 padding 估算。 */
-    function firstTextPoint(root) {
-      try {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
-        let node = walker.nextNode();
-        let guard = 0;
-        while (node !== null && guard < 200) {
-          guard += 1;
-          const text = String(node.nodeValue || '');
-          if (text.replace(/\s+/g, '') !== '') {
-            const rng = document.createRange();
-            rng.setStart(node, 0);
-            rng.setEnd(node, 1);
-            const rect = rng.getBoundingClientRect();
-            if (rect.width > 0 && rect.height > 0) {
-              return { x: rect.left, y: rect.top + rect.height / 2 };
-            }
-          }
-          node = walker.nextNode();
-        }
-      } catch (err) { /* 退回估算 */ }
-      const cs = window.getComputedStyle(root);
-      const r = root.getBoundingClientRect();
-      return { x: r.left + (parseFloat(cs.paddingLeft) || 0), y: r.top + r.height / 2 };
-    }
-
-    /**
-     * 钉住按钮落点（client 坐标）：渲染与点击热区共用这一套，避免两份公式各算各的。
-     * 折叠行：摘要文字末尾 + 2 字符，行内垂直居中。
-     * 展开行（钉住态同此）：正文第一个字符前方 2 字符，垂直对齐那一行文字（不是整块中心）。
-     */
-    function pinAnchor(user) {
-      const row = user.getBoundingClientRect();
-      if (!(row.width > 60 && row.height > 0)) return null;
-      if (user.getAttribute(LINE_ATTR) === '1') {
-        const cs = window.getComputedStyle(user, '::after');
-        const font = fontOf(cs);
-        // 摘要文字盒的左右内缩以样式为准（CSS 改了这里自动跟上，不再硬编码 104/62）
-        const padL = parseFloat(cs.left);
-        const padR = parseFloat(cs.right);
-        const textL = row.left + (isFinite(padL) ? padL : 104);
-        const textR = row.right - (isFinite(padR) ? padR : 62);
-        let tw = 0;
+        if (flow.getAttribute(PINBOX_ATTR) !== null) flow.removeAttribute(PINBOX_ATTR);
         try {
-          const ctx = ctx2d();
-          ctx.font = font;
-          tw = ctx.measureText(user.getAttribute(TEXT_ATTR) || '').width;
-        } catch (err) { tw = 0; }
-        const endX = Math.min(textL + tw, textR);
-        // “隔一个字符”按图标边缘到文字算：半个按钮宽 + 1 字符
-        return {
-          x: Math.min(endX + chWidthOf(font) + PIN_HALF, row.right - 34),
-          y: row.top + row.height / 2
-        };
+          flow.style.removeProperty('--dsh-ac-pinpad');
+        } catch (err) { /* 没有行内样式 */ }
+        return;
       }
-      const bubble = user.querySelector('[class*="_bubble"]');
-      const box = bubble === null ? user : bubble;
-      const pt = firstTextPoint(box);
-      const font = fontOf(window.getComputedStyle(box));
-      return { x: pt.x - chWidthOf(font) - PIN_HALF, y: pt.y };
-    }
-
-    function pinHotspot(rowEl, clientX, clientY) {
-      const pos = pinAnchor(rowEl);
-      if (pos === null) return false;
-      return Math.abs(clientX - pos.x) <= 13 && Math.abs(clientY - pos.y) <= 13;
-    }
-
-    /**
-     * 位置与点击热区都来自 pinAnchor()：折叠行在摘要末尾 +2 字符，展开行在正文首字前 2 字符。
-     * 性能：每轮"只读一批、再只写一批"（读写不交替 => 不触发逐行强制重排）。
-     * 坐标是内容坐标系（不随滚动变化），所以不用视口筛选：筛掉再恢复反而会造成 📌 忽隐忽现地"跳"。
-     */
-    let pinFixRaf = 0;
-    let pinFixTimer = 0;
-    let lastPinFlow = null;
-    let lastPinRows = null;
-
-    function pinFixOnce() {
-      const flow = lastPinFlow;
-      const rows = lastPinRows;
-      if (flow === null || rows === null || !flow.isConnected || CFG.pin !== true) return;
-      if (rows.length > 0 && !rows[0].user.isConnected) return;
-      syncPins(flow, rows);
-    }
-
-    /** 行位置会被后续布局再改一次（日期头/图片/流式增高），一帧后再校正一次，150ms 内再兜一次。 */
-    function schedulePinFix() {
-      if (pinFixRaf !== 0) window.cancelAnimationFrame(pinFixRaf);
-      pinFixRaf = window.requestAnimationFrame(function () {
-        pinFixRaf = 0;
-        pinFixOnce();
-      });
-      if (pinFixTimer !== 0) window.clearTimeout(pinFixTimer);
-      pinFixTimer = window.setTimeout(function () {
-        pinFixTimer = 0;
-        pinFixOnce();
-      }, 120);
-    }
-
-    function syncPins(flow, rendered, force) {
-      // 一帧可能调 2–3 次（apply、rAF、120ms 定时器）：输入没变就别再全量量一遍，
-      // 每次都是“全行 getBoundingClientRect + getComputedStyle(::after)”，是最贵的一档。
-      const first = rendered.length > 0 && rendered[0].user !== null
-        ? rendered[0].user.getAttribute('data-chat-turn') : '';
-      const sig = rendered.length + '|' + first + '|' + expandedId + '|' + pinned.size + '|' + (pinLayerHost === null ? 'n' : 'h');
-      if (force !== true && sig === lastPinSig) return;
-      lastPinSig = sig;
-      if (pinHostNode === null || !pinHostNode.isConnected) {
-        pinHostNode = scrollHostOf(flow) || document.body;
-        pinHostSerial += 1;
-      } else if (pinHostNode === document.body) {
-        // 首次可能在布局完成前退到了 body，之后认出真容器就升级（坐标每轮全量重算，安全）
-        const real = scrollHostOf(flow);
-        if (real !== null && real !== pinHostNode) {
-          pinHostNode = real;
-          pinHostSerial += 1;
-        }
-      }
-      const host = pinHostNode;
-      watchScroll(host);
-      const layer = pinLayer(host);
-      const isBody = host === document.body;
-      const scrollTop = isBody ? (window.pageYOffset || 0) : (host.scrollTop || 0);
-      const scrollLeft = isBody ? (window.pageXOffset || 0) : (host.scrollLeft || 0);
-      let hTop = 0;
-      let hLeft = 0;
-      if (!isBody) {
-        const hr = host.getBoundingClientRect();
-        hTop = hr.top;
-        hLeft = hr.left;
-      }
-      // 📌 落在气泡内部：给用户气泡补左侧内缩（位置公式不变，只是腾出空间）
-      let padCh = 0;
-      let padFallback = 0;
-      for (let i = rendered.length - 1; i >= 0; i -= 1) {
-        const probe = rendered[i].user.querySelector('[class*="_bubble"]');
-        if (probe === null) continue;
-        const w = chWidthOf(fontOf(window.getComputedStyle(probe)));
-        if (w <= 0) continue;
-        if (rendered[i].user.getAttribute(LINE_ATTR) === '1') {
-          if (padFallback === 0) padFallback = w;
-          continue;
-        }
-        padCh = w;
-        break;
-      }
-      if (padCh === 0) padCh = padFallback;
-      if (CFG.pin === true && padCh > 0) {
-        const pad = Math.round(PIN_HALF * 2 + padCh + 4) + 'px';
-        if (flow.getAttribute(PINBOX_ATTR) !== '1') flow.setAttribute(PINBOX_ATTR, '1');
-        if (flow.style.getPropertyValue('--dsh-ac-pinpad') !== pad) flow.style.setProperty('--dsh-ac-pinpad', pad);
-      } else if (flow.getAttribute(PINBOX_ATTR) !== null) {
-        flow.removeAttribute(PINBOX_ATTR);
-        flow.style.removeProperty('--dsh-ac-pinpad');
+      if (flow.getAttribute(PINBOX_ATTR) !== '1') {
+        flow.setAttribute(PINBOX_ATTR, '1');
+        flow.style.setProperty('--dsh-ac-pinpad', PIN_PAD + 'px');
       }
       const keep = new Set();
-      const plan = [];
-      if (CFG.pin === true) {
-        // 阶段一：只读
-        for (let i = 0; i < rendered.length; i += 1) {
-          const user = rendered[i].user;
-          const id = user.getAttribute('data-chat-turn');
-          if (id === null) continue;
-          keep.add(id);
-          const on = pinned.has(id);
-          const pos = pinAnchor(user);
-          if (pos === null) {
-            plan.push({ id, on, show: false });
-            continue;
-          }
-          plan.push({
-            id: id,
-            on: on,
-            show: true,
-            x: Math.round(pos.x - hLeft + scrollLeft),
-            y: Math.round(pos.y - hTop + scrollTop)
-          });
+      for (let i = 0; i < rendered.length; i += 1) {
+        const user = rendered[i].user;
+        if (user === null || user.isConnected !== true) continue;
+        const id = user.getAttribute('data-chat-turn');
+        if (id === null) continue;
+        keep.add(id);
+        const mount = pinMountFor(user, rendered[i].bubble);
+        let btn = pinBtns.get(id);
+        if (btn === undefined || btn.isConnected !== true) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'dsh-ac-pin';
+          btn.setAttribute('data-ac-for', id);
+          const wrap = document.createElement('span');
+          wrap.className = 'dsh-ac-pinwrap';
+          wrap.appendChild(btn);
+          pinBtns.set(id, btn);
         }
-        // 阶段二：只写
-        for (let i = 0; i < plan.length; i += 1) {
-          const item = plan[i];
-          let btn = pinBtns.get(item.id);
-          if (btn !== undefined && (!btn.isConnected || btn.parentNode !== layer)) {
-            btn = undefined;
-            pinBtns.delete(item.id);
-          }
-          if (btn === undefined) {
-            btn = document.createElement('button');
-            btn.type = 'button';
-            btn.className = 'dsh-ac-pin';
-            btn.setAttribute('data-ac-for', item.id);
-            layer.appendChild(btn);
-            pinBtns.set(item.id, btn);
-          }
-          const glyph = item.on ? '📌' : '📍';
-          if (btn.textContent !== glyph) btn.textContent = glyph;
-          const flag = item.on ? '1' : '0';
-          if (btn.getAttribute('data-ac-on') !== flag) {
-            btn.setAttribute('data-ac-on', flag);
-            btn.setAttribute('aria-pressed', item.on ? 'true' : 'false');
-          }
-          const label = item.on ? t('unpin') : t('pin');
-          if (btn.getAttribute('aria-label') !== label) {
-            btn.setAttribute('aria-label', label);
-            btn.setAttribute('title', label);
-          }
-          const show = item.show;
-          const want = show ? 'inline-flex' : 'none';
-          if (btn.style.display !== want) btn.style.display = want;
-          if (!show) continue;
-          btn.style.left = item.x + 'px';
-          btn.style.top = item.y + 'px';
+        const wrap = btn.parentNode;
+        if (wrap !== null) {
+          if (wrap.getAttribute('data-ac-mount') !== mount.kind) wrap.setAttribute('data-ac-mount', mount.kind);
+          if (wrap.parentNode !== mount.host) mount.host.appendChild(wrap);
+        }
+        const on = pinned.has(id);
+        const glyph = on ? '📌' : '📍';
+        if (btn.textContent !== glyph) btn.textContent = glyph;
+        const flag = on ? '1' : '0';
+        if (btn.getAttribute('data-ac-on') !== flag) {
+          btn.setAttribute('data-ac-on', flag);
+          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+        }
+        const label = on ? t('unpin') : t('pin');
+        if (btn.getAttribute('aria-label') !== label) {
+          btn.setAttribute('aria-label', label);
+          btn.setAttribute('title', label);
         }
       }
       pinBtns.forEach(function (btn, id) {
-        if (keep.has(id) && CFG.pin === true && btn.isConnected) return;
-        if (btn.parentNode !== null) btn.parentNode.removeChild(btn);
+        if (keep.has(id) && btn.isConnected) return;
+        const wrap = btn.parentNode;
+        if (wrap !== null && wrap.parentNode !== null) wrap.parentNode.removeChild(wrap);
         pinBtns.delete(id);
       });
     }
@@ -1541,13 +1346,11 @@ window.__ModuleLoader__.load({
 
     function onLangChange() {
       // 按钮文案/提示不在 syncPins 的脏检查签名里，语言换了必须让它重量一次
-      lastPinSig = '';
       safeApply(true);
     }
 
     /** 窗口尺寸/缩放变了：几何缓存全失效，重新量一次。 */
     function onResize() {
-      lastPinSig = '';
       placeFind();
       schedule();
     }
@@ -1895,6 +1698,13 @@ window.__ModuleLoader__.load({
       const dbgOn = DBG.on === true;
       const hWhole0 = dbgOn ? flow.scrollHeight : 0;
       const scroller = chatScrollerFor(flow) || scrollWatchedHost;
+      // 滚动监听不能只靠 syncPins 顺手装（📌 改成行内锚定后那条路不再负责几何）：
+      // 吸附日期头 / 预览抑制 / 滚动静默期都依赖它。
+      if (scroller !== null && scroller !== undefined) {
+        try {
+          watchScroll(scroller);
+        } catch (err) { /* 挂监听失败不影响折叠 */ }
+      }
       stats.passes += 1;
       stats.rows += list.length;
       const rendered = [];
@@ -1909,7 +1719,7 @@ window.__ModuleLoader__.load({
         const bubble = user.querySelector('[class*="_bubble"]');
         const stamp = stampOf(user, bubble);
         const body = expanded ? '' : (summaryOf(bubble, user) || '（无正文）');
-        rendered.push({ user, stamp, body });
+        rendered.push({ user, stamp, body, bubble });
         const matched = query !== '' && !expanded && body.toLowerCase().indexOf(query.toLowerCase()) !== -1;
         if (query !== '' && !expanded) {
           setAttr(user, FILTER_ATTR, matched ? '0' : '1');
@@ -2006,7 +1816,6 @@ window.__ModuleLoader__.load({
       if (!quietNow || pinsSyncAllowed()) syncPins(flow, rendered);
       lastPinFlow = flow;
       lastPinRows = rendered;
-      schedulePinFix();
       saveMem();
       // 这里以前会 `scroller.scrollTop = st0 + delta` 做“事后抵账”。那一句就是
       // “页面不动但右侧滚动条在抖”的来源：插件每 pass 写一次 scrollTop，应用的滚动
@@ -2038,14 +1847,6 @@ window.__ModuleLoader__.load({
         event.stopPropagation();
         const id = pinBtn.getAttribute('data-ac-for');
         if (id) togglePin(id);
-        return;
-      }
-      const pinRow = target.closest('[data-chat-turn]');
-      if (CFG.pin === true && pinRow !== null && pinHotspot(pinRow, event.clientX, event.clientY)) {
-        event.preventDefault();
-        event.stopPropagation();
-        const rowId = pinRow.getAttribute('data-chat-turn');
-        if (rowId) togglePin(rowId);
         return;
       }
       if (target.closest('a,button') !== null) return;
@@ -2247,7 +2048,6 @@ window.__ModuleLoader__.load({
     let disposed = false;
     let lastSyncApply = 0;
     let lastPinSync = 0;
-    let lastPinSig = '';
 
     // 📌 覆盖层的位置是内容坐标，滚动时本来就不该变；
     // 滚动中最多 90ms 量一次几何，滚停后的那次 apply 一定全量校正。
@@ -2277,14 +2077,6 @@ window.__ModuleLoader__.load({
       // 采样器停了要把“滚动监听已装”的标记一起清掉，否则再 __acStart 时它不会重新启动
       // （监听函数是同一个引用，重装不会重复）。
       scrollWatched = null;
-      if (pinFixRaf !== 0) {
-        window.cancelAnimationFrame(pinFixRaf);
-        pinFixRaf = 0;
-      }
-      if (pinFixTimer !== 0) {
-        window.clearTimeout(pinFixTimer);
-        pinFixTimer = 0;
-      }
       if (observer !== null) {
         try {
           observer.disconnect();
@@ -2332,7 +2124,7 @@ window.__ModuleLoader__.load({
       kill('#dsh-ac-live');
       kill('#dsh-ac-preview');
       kill('#dsh-ac-dbg');
-      kill('.dsh-ac-pinlayer');
+      kill('.dsh-ac-pinwrap');
       kill('.dsh-ac-pin');
       const ATTRS = [HIDE_ATTR, LINE_ATTR, USER_ATTR, TEXT_ATTR, TIME_ATTR, FRESH_ATTR,
         PIN_ATTR, PINBOX_ATTR, DAY_ATTR, FILTER_ATTR, HIT_ATTR, 'data-ac-pos'];
@@ -2360,20 +2152,9 @@ window.__ModuleLoader__.load({
           if (name.indexOf('--ac-find') === 0 || name.indexOf('--ac-q') === 0) root.removeProperty(name);
         }
       } catch (err) { /* 拿不到根样式就跳过 */ }
-      // 滚动容器：只有我们自己标过 data-ac-pos 的才把 position 撤回去
-      if (pinLayerHost !== null) {
-        try {
-          if (pinLayerHost.getAttribute('data-ac-pos') === '1') pinLayerHost.style.removeProperty('position');
-          pinLayerHost.removeAttribute('data-ac-pos');
-        } catch (err) { /* 容器已卸载 */ }
-      }
-      pinLayerEl = null;
-      pinLayerHost = null;
-      pinHostNode = null;
       pinBtns.clear();
       lastPinFlow = null;
       lastPinRows = null;
-      lastPinSig = '';
       lastIdleSig = '';
       lastFindGeom = '';
       sendBtnCache = null;
@@ -2443,8 +2224,7 @@ window.__ModuleLoader__.load({
           }
           ensureStyle();
           applyTheme();
-          lastPinSig = '';
-          try {
+              try {
             apply(true);
           } catch (err) {
             schedule();

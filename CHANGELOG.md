@@ -1,5 +1,44 @@
 # Changelog · 更新记录
 
+## 未发布（待口令发版）
+
+**2026-11-18 · 📌 从「浮层算坐标」改成「行内 CSS 锚定」，并收掉每趟全页按钮扫描**
+
+- 症状：新消息发出后看不见 📌，过一会儿那格才"变"出按钮，点一下才显形；钉住/翻页时画面轻微跳、
+  鼠标位置像是"被挪了一下"，整体变慢；前几次只加缓存，改善有限。
+- 根因 1（出现得晚）：📌 不是行的一部分，而是画在滚动容器里的浮层 `div.dsh-ac-pinlayer` 上，
+  坐标靠 `Range.getBoundingClientRect()` + `getComputedStyle(row,'::after')` + canvas `measureText`
+  现量后写 `left/top`。新行插进来时行高还没定，`pinAnchor()` 量不到就 `display:none`；
+  要等 `schedulePinFix()` 的 rAF + **120ms 兜底**重排才补上，而流式/滚动期间每次 apply 都把
+  这个定时器重置 → 一直推迟到流停下来（"过几秒才出现"）。点击热区是现算的，所以那一刻点下去
+  反而能钉上（"点一下才显出图标"）。
+- 根因 2（整体变慢 + 画面跳）：`placeFind()` 每趟都 `querySelectorAll('button')` 全页扫一遍、
+  逐个 `getBoundingClientRect()` 找"别撞到我"。一屏 N 行就有 N 个 📌 按钮被白量一次；
+  一旦某个 📌 落进搜索按钮那一格，`--ac-find-right` 就被改一次 → 搜索按钮左右挪，
+  滚动中随行进出反复触发（"轻微屏幕跳动/鼠标跳动"）。这段开销与会话长度成正比，
+  所以钉住"越用越慢"。
+- 改法：
+  1. 📌 挂到 `行`（折叠态）或 `气泡`（展开态）**内部**，位置交给 CSS
+     （`.dsh-ac-pinwrap[data-ac-mount="bubble"|"row"]`），气泡左内缩固定 28px。
+     不读布局、不量文字、不算坐标、不跟滚动同步、没有 rAF/120ms 兜底。
+  2. `placeFind()` 的邻居扫描只在「箭头几何 / 工具条按钮数」变化时做，且只看箭头所在工具条；
+     📌 也进跳过名单。
+  3. 退役：`pinLayer/pinAnchor/pinHotspot/pinFixOnce/schedulePinFix/scrollHostOf/firstTextPoint/
+     chWidthOf/fontOf/ctx2d`、`--dsh-ac-pinpad` 的动态计算、滚动容器 `data-ac-pos` 的 position 改写。
+     点击热区逻辑一并删掉 —— 现在是真按钮，`closest('a,button')` 老守卫天然不误触展开。
+  4. `watchScroll()` 过去靠 `syncPins()` 顺手装（钉住关掉就没装），现在改由 `applyInner()` 负责：
+     日期头吸附 / 预览抑制 / 滚动静默期不依赖钉住开关。
+- 验证（`verify/scenarios/pin-fresh.json`，同一份断言在 3.1.2 与改后各跑一遍）：
+
+  | 断言 | 3.1.2 | 改后 |
+  | --- | --- | --- |
+  | `pin-fresh-stable`：📌 是否长在自己行里 | `inRow:false`（浮层） | `inRow:true`，首帧就在 |
+  | 同上：48 帧内相对位置漂移 | —— | `maxDelta:0` |
+  | `pin-scroll-reads`：滚动 6 步全页布局读取（关/开钉住） | 363 → **723**（+360） | 2 → **3**（+1） |
+  | `pin-sync-reads`：流式 3 次 apply 的行内读取（关/开） | 120 → 120 | 0 → 0 |
+
+  17 个场景全绿；`perf-scroll-stream` 仍是 `worstFrameMs 16.8` / `longTaskWorstMs 0`。
+
 ## 3.1.2
 
 **2026-11-18 · 入口改挂会话框右上**

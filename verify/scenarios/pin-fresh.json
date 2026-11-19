@@ -1,0 +1,11 @@
+{
+  "name": "accordion-pin-fresh",
+  "steps": [
+    { "js": "window.__h.seed(3)", "waitMs": 320 }
+  ],
+  "checks": [
+    { "name": "pin-fresh-stable", "js": "window.__check.pinFreshStable()" },
+    { "name": "pin-scroll-reads", "js": "window.__check.pinScrollReads()" },
+    { "name": "pin-sync-reads", "js": "window.__check.pinSyncReads()" }
+  ]
+}

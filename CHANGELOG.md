@@ -1,5 +1,19 @@
 ## 未发布（待口令发版）
 
+**2026-11-20 · 读应用源码定位「加载更早跳到底」：动画窗口内插件一律不写 DOM**
+
+- 从 `app.asar` 只读取出 `@deepseek-ai/dsh-client-ui-chat/lib/client.js`（`ChatReading` /
+  `createFlowMotion` / `foldDriver`），确认机制：应用在折叠、翻页动画期间把自己的 scroller
+  设成 `overflow-anchor:none`，再按它自己量的高度写 `scrollTop`；
+  `target = tail ? finalHeight - height : base` —— **跟底（tail）为真时目标就是底部**。
+  这期间插件只要写一次 DOM（收起一行 / 插日期头），应用下一次 `aim()` 就是拿中间态算的。
+- 改法：`appMotionActive(scroller)`（只读 `style.overflowAnchor`，不触发布局）成立时，
+  整趟 pass 直接让出（`motionHold` 计数 + 70ms 重试，最长让 1.5s 后强制继续，防止应用卡住标志位）。
+- 证据：`motion-hold` —— 置 `overflow-anchor:none` 再来一条新轮次，旧最新行保持展开
+  （`heldUnfolded:true`）；清掉标志后 700ms 内正常收起（`foldedAfter:true`）。
+- 另加「一行一个 📌」的强制收口：挂载时把同一行/同一气泡里别的包裹全部摘掉，
+  应对虚拟列表回收行元素后旧包裹残留。
+
 **2026-11-20 · 点 📌 不再整趟重算 / 📌 只挂流容器直接子行 / 视口跳动留证据**
 
 - 点一次 📌 就打一次 `safeApply(true)`（全表扫描 + 日期头 + 布局写）——长会话点几次就卡，

@@ -1112,6 +1112,19 @@ window.__ModuleLoader__.load({
           if (wrap.getAttribute('data-ac-mount') !== mount.kind) wrap.setAttribute('data-ac-mount', mount.kind);
           if (wrap.parentNode !== mount.host) mount.host.appendChild(wrap);
         }
+        // 一行一个 📌：行元素被虚拟列表回收后拿去显示别的轮次时，旧包裹可能还留在这个行
+        // （或它的气泡）里，而新轮次又建了一个 —— 真机「自动执行那段两个图钉」就是这么来的。
+        const scope = [user, rendered[i].bubble];
+        for (let k = 0; k < scope.length; k += 1) {
+          const box = scope[k];
+          if (box === null || box === undefined) continue;
+          const strays = box.querySelectorAll('.dsh-ac-pinwrap');
+          for (let m = 0; m < strays.length; m += 1) {
+            const w = strays[m];
+            if (w === wrap) continue;
+            if (w.parentNode !== null) w.parentNode.removeChild(w);
+          }
+        }
         const on = pinned.has(id);
         const glyph = on ? '📌' : '📍';
         if (btn.textContent !== glyph) btn.textContent = glyph;
@@ -1662,6 +1675,18 @@ window.__ModuleLoader__.load({
 
     // 真机诊断：这一趟 DOM 写完之后视口自己跳了多少（只读 scrollTop，不做任何补偿）。
     // 出问题时在 GUI 控制台跑一次 __acAudit()，就能分清是插件写的高度带的，还是应用自己滚的。
+    let motionDeferAt = 0;
+
+    /* 应用（dsh-client-ui-chat 的 ChatReading/flow motion）在折叠、翻页动画期间会把自己的
+       scroller 的 overflow-anchor 设成 none，然后按它自己量的高度写 scrollTop；
+       tail（跟底）为真时目标就是底部。这期间我们只要动一次 DOM（收起一行、插日期头），
+       它下一次 aim() 就是拿中间态算的，于是「加载更早」会直接跳到底。
+       判据只读一个行内样式，不触发布局。 */
+    function appMotionActive(scroller) {
+      return scroller !== null && scroller !== undefined && scroller.nodeType === 1 &&
+        scroller.style.overflowAnchor === 'none';
+    }
+
     const jumpLog = [];
     function noteJump(before, scroller) {
       if (before === null || scroller === null || scroller === undefined) return;
@@ -1726,6 +1751,16 @@ window.__ModuleLoader__.load({
       }
       if (hiddenSince !== 0 && Date.now() - hiddenSince > 1500) resetState();
       hiddenSince = 0;
+      const msScroller = chatScrollerFor(flow) || scrollWatchedHost;
+      if (appMotionActive(msScroller)) {
+        if (motionDeferAt === 0) motionDeferAt = Date.now();
+        if (Date.now() - motionDeferAt < 1500) {
+          DBG.counters.motionHold = (DBG.counters.motionHold || 0) + 1;
+          window.setTimeout(schedule, 70);
+          return 0;
+        }
+      }
+      motionDeferAt = 0;
       const beforeExpanded = expandedId;
       const key = sessionKey(flow);
       let restored = null;

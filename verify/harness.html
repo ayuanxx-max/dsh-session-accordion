@@ -1544,6 +1544,31 @@ var checks = {
     });
   },
 
+  /* 报障⑤（2026-11-20 真机）：应用自己在做折叠/翻页动画时会把 scroller 的 overflow-anchor
+     设成 none 并自己写 scrollTop（tail 时目标就是底部）。这段窗口里插件必须一 DOM 都不写，
+     否则应用下次 aim() 拿的是中间态 → 「加载更早」直接跳到底。 */
+  motionHold: function () {
+    helpers.clear();
+    helpers.seed(4, 2);
+    return wait(560).then(function () {
+      var scroller = document.getElementById('scroll');
+      if (scroller === null) return { ok: false, detail: 'no scroller' };
+      var gs = groups();
+      var newest = userOf(gs[gs.length - 1]);
+      if (newest.getAttribute('data-ac-line') === '1') return { ok: false, detail: 'newest already folded' };
+      scroller.style.overflowAnchor = 'none';       // 应用进入动画窗口
+      helpers.addTurn('m5', '动画期间来的新回答', '2026-11-20 21:40', 3);
+      return wait(400).then(function () {
+        var held = newest.getAttribute('data-ac-line') !== '1' && newest.isConnected;
+        scroller.style.overflowAnchor = '';          // 动画结束
+        return wait(700).then(function () {
+          var after = newest.getAttribute('data-ac-line') === '1';
+          return { ok: held && after, detail: { heldUnfolded: held, foldedAfter: after } };
+        });
+      });
+    });
+  },
+
   /* 报障①：往上翻页加载更早时，视口不能自己往下跳。
      要点：更早的那一批必须落在**别的日期**上，才会新增日期头；旧实现把这根日期头
      推迟到滚停之后补插，补的那一刻视口上方长高 → 画面往下跳。 */

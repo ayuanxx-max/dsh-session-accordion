@@ -296,7 +296,8 @@ window.__ModuleLoader__.load({
       'transition:background-color .12s ease,border-color .12s ease!important}',
 
       /* 折叠行里的真实内容全部藏起来（保留在无障碍树里不现实，故整体 aria-hidden 由行标签接管） */
-      '[data-ac-line="1"]>*{visibility:hidden!important}',
+      '[data-ac-line="1"]>*{display:none!important}',
+      '[data-ac-line="1"]{height:36px!important;max-height:36px!important;min-height:36px!important}',
 
       /* 时间胶囊 */
       '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:11px;top:50%;',

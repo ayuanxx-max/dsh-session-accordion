@@ -270,69 +270,54 @@ window.__ModuleLoader__.load({
     /* ================================================================== *
      * 4. 样式：一个 <style>，全部由属性驱动；没有一行样式靠 JS 逐行写
      * ================================================================== */
-    const PIN_ON = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%234D6BFE%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
-    const PIN_LAYOUT = 'background-position:100px 50%,2px 50%!important;background-size:14px 14px,12px 12px!important;background-repeat:no-repeat!important;';
-const PIN_OFF = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%239AA0A6%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
-const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%23E5484D%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
+    /* 折叠行视觉参照 3.1.2：时间胶囊 86px 固定宽 -> 图钉固定槽位 -> 摘要自 124px 起 */
     const CHEVRON = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2712%27%20height=%2712%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%23909090%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpolyline%20points=%279%206%2015%2012%209%2018%27/%3E%3C/svg%3E")';
 
-    /* 图钉几何：折叠行 22×22 画在 left=100px（无时间戳 12px）；展开钉住行 16×16 画在气泡左缘。
-       ::after 的 left 是摘要文字的左内缩，图钉右缘与它的间隙被约束在 3..14px。 */
     const CSS = [
       '#' + STYLE_ID + '-live{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;',
       'overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
 
-      /* 折叠：过程节点整块隐藏 */
       '[data-ac-hidden="1"]{display:none!important}',
 
-      /* 折叠行本体：一行、灰底、可点 */
       '[data-ac-user="1"]{position:relative}',
       '[data-ac-line="1"]{display:block!important;box-sizing:border-box!important;position:relative!important;',
-      'overflow:hidden!important;white-space:nowrap!important;min-height:36px!important;',
-      'margin:2px 2px 6px!important;padding:9px 34px 9px 20px!important;',
-      'border:0!important;border-left:3px solid transparent!important;border-radius:10px!important;',
-      'background-color:var(--dsw-alias-bg-elevated,#f4f4f5)!important;' + 'background-image:' + CHEVRON + '!important;',
-      'background-repeat:no-repeat!important;background-position:2px 50%!important;background-size:12px 12px!important;',
+      'overflow:hidden!important;white-space:nowrap!important;height:32px!important;max-height:32px!important;',
+      'margin:2px 2px 6px!important;padding:0 34px 0 0!important;border-left:3px solid transparent!important;',
+      'border-radius:10px!important;background-color:rgba(127,127,127,.10)!important;',
+      'background-image:' + CHEVRON + '!important;background-repeat:no-repeat!important;',
+      'background-position:right 9px 50%!important;background-size:12px 12px!important;',
       'box-shadow:none!important;outline:none!important;cursor:pointer!important;',
       'color:var(--dsw-alias-label-secondary,#6b6b6b)!important;font:inherit!important;text-align:left!important;',
-      'transition:background-color .12s ease,border-color .12s ease!important}',
-
-      /* 折叠行里的真实内容全部藏起来（保留在无障碍树里不现实，故整体 aria-hidden 由行标签接管） */
+      'transition:background-color .12s ease,box-shadow .12s ease!important}',
       '[data-ac-line="1"]>*{display:none!important}',
-      '[data-ac-line="1"]{height:36px!important;max-height:36px!important;min-height:36px!important}',
 
-      /* 时间胶囊 */
-      '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:20px;top:50%;',
-      'transform:translateY(-50%);font:11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;',
-      'color:var(--dsw-alias-label-tertiary,#9a9a9a);letter-spacing:-.2px;pointer-events:none}',
+      '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:8px;top:50%;',
+      'transform:translateY(-50%);width:86px;text-align:center;font:11px/18px ui-monospace,SFMono-Regular,Consolas,monospace;',
+      'border-radius:999px;letter-spacing:.02em;font-variant-numeric:tabular-nums;',
+      'color:var(--dsw-alias-label-tertiary,#9aa0a6);background:rgba(127,127,127,.16);pointer-events:none}',
       '[data-ac-line="1"]:not([data-ac-time])::before{content:none}',
 
-      /* 提问摘要：单行省略号 */
-      '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:130px;right:34px;top:50%;',
+      '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:124px;right:34px;top:50%;',
       'transform:translateY(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
       'font-weight:500;color:var(--dsw-alias-label-primary,#2f2f2f);pointer-events:none}',
-      '[data-ac-line="1"]:not([data-ac-time])::after{left:42px}',
+      '[data-ac-line="1"]:not([data-ac-time])::after{left:34px}',
 
-      /* 展开行：不着色，保持原生外观 */
       '[data-ac-line="0"]{background:none!important}',
 
-      /* 图钉（折叠行）：可钉 = 22px 钉在 100/12px；已钉 = 实心 */
-      '[data-ac-line="1"][data-ac-pinable="1"]{background-image:' + PIN_OFF + ',' + CHEVRON + '!important;' + PIN_LAYOUT + '}',
-      'background-position:100px 50%!important;background-size:22px 22px!important}',
-      
-      '[data-ac-line="1"][data-ac-pinable="1"]:hover{background-image:' + PIN_HOVER + ',' + CHEVRON + '!important;' + PIN_LAYOUT
-      + 'background-color:color-mix(in srgb,#E5484D 10%,var(--dsw-alias-bg-elevated,#f4f4f5))!important;'
-      + 'border-left-color:#E5484D!important}',
-      '[data-ac-line="1"][data-ac-pinable="1"]:not([data-ac-time]){background-position:20px 50%,2px 50%!important}',
-      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_ON + ',' + CHEVRON + '!important;' + PIN_LAYOUT,
-      'border-left-color:var(--dsw-alias-brand-primary,#2f6bff)!important;',
-      'background-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 8%,var(--dsw-alias-bg-elevated,#f4f4f5))!important}',
+      '[data-ac-line="1"]:hover{background-color:rgba(127,127,127,.16)!important}',
 
-      /* 图钉（钉住且展开）：画进气泡左缘，气泡让出 20px */
-      '[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_ON + '!important;',
-      'background-repeat:no-repeat!important;background-position:2px 50%!important;background-size:16px 16px!important;',
-      'padding-left:20px!important}',
-      '[data-ac-pinned="1"][data-ac-line="1"]{cursor:pointer}',
+      '[data-ac-pinned="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)!important}',
+      '[data-ac-pinned="1"][data-ac-line="1"]{background-color:rgba(111,140,255,.12)!important;cursor:pointer}',
+
+      '.dsh-ac-pinlayer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:60}',
+      '.dsh-ac-pin{position:absolute;left:0;top:0;width:22px;height:22px;margin:0;padding:0;border:0;',
+      'transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;',
+      'font-size:13px;line-height:1;cursor:pointer;opacity:.55;background:transparent;color:var(--dsw-alias-label-tertiary,#9aa0a6);',
+      'border-radius:6px;pointer-events:auto;transition:opacity .12s ease,background-color .12s ease,color .12s ease}',
+      '.dsh-ac-pin svg{display:block;width:14px;height:14px}',
+      '.dsh-ac-pin[data-ac-hot="1"],.dsh-ac-pin:hover{opacity:1;background:rgba(229,72,77,.16);color:#e5484d}',
+      '.dsh-ac-pin[data-ac-on="1"]{opacity:1;color:var(--dsw-alias-brand-primary,#2f6bff)}',
+      '.dsh-ac-pin[data-ac-on="1"]:hover,.dsh-ac-pin[data-ac-on="1"][data-ac-hot="1"]{background:rgba(229,72,77,.16);color:#e5484d}',
 
       /* 新轮淡入 */
       '@keyframes dsh-ac-fade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}',
@@ -997,6 +982,7 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
         log('info', 'active: turns=' + ids.length + ' expanded=' + String(openId));
       }
       return true;
+          try { schedulePinSync(); } catch (err) { /* 图钉在下一帧跟渲染 */ }
     }
 
     let logged = false;
@@ -1062,6 +1048,41 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
       dropAttr(el, ATTR.pinable);
       dropAttr(el, ATTR.pinned);
       dropAttr(el, ATTR.pinlabel);
+      dropVar(el, '--ac-pin-x');
+      dropVar(el, '--ac-text-x');
+    }
+
+    /* 钉子按时间标签的真实宽度定位：紧贴时间之后、正文之前 */
+    const MEAS = { ctx: null, font: '' };
+    function styleVar(el, name, val) {
+      try { el.style.setProperty(name, val); } catch (err) { /* ignore */ }
+    }
+    function dropVar(el, name) {
+      try { if (el && el.style && el.style.removeProperty) el.style.removeProperty(name); } catch (err) { /* ignore */ }
+    }
+    function textWidth(el, text) {
+      try {
+        if (MEAS.ctx === null) MEAS.ctx = document.createElement('canvas').getContext('2d');
+        if (MEAS.ctx !== null) {
+          const cs = getComputedStyle(el, '::before');
+          const font = cs && cs.font ? cs.font : getComputedStyle(el).font;
+          if (font !== MEAS.font) { MEAS.ctx.font = font; MEAS.font = font; }
+          return MEAS.ctx.measureText(text).width;
+        }
+      } catch (err) { /* ignore */ }
+      return text.length * 7;
+    }
+    function placePin(user) {
+      const stamp = user.getAttribute(ATTR.time) || '';
+      const base = 20;
+      if (stamp === '') {
+        styleVar(user, '--ac-pin-x', base + 'px');
+        styleVar(user, '--ac-text-x', (base + 22) + 'px');
+        return;
+      }
+      const x = Math.round(base + textWidth(user, stamp) + 10);
+      styleVar(user, '--ac-pin-x', x + 'px');
+      styleVar(user, '--ac-text-x', (x + 22) + 'px');
     }
 
     function paintPins(flow, gs) {
@@ -1074,14 +1095,11 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
           if (parts === null || parts.user === null) continue;
           const user = parts.user;
           keep.add(user);
-          const folded = user.getAttribute(ATTR.line) === '1';
           const on = S.pinned.has(group.id);
-          if (!on && !folded) { clearPin(user); continue; }
           setAttr(user, ATTR.pinable, '1');
           if (on) setAttr(user, ATTR.pinned, '1'); else dropAttr(user, ATTR.pinned);
-          const want = on ? t('unpin') : t('pin');
-          setAttr(user, ATTR.pinlabel, want);
-          if (!folded && !on) clearPin(user);
+          setAttr(user, ATTR.pinlabel, on ? t('unpin') : t('pin'));
+          placePin(user);
         }
       }
       let stale = null;
@@ -1805,6 +1823,399 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
     }
 
     /* ================================================================== *
+     * 5c. 图钉（参照 3.1.2 的实现移植）：
+     *   - 真实 <button.dsh-ac-pin>，躺在宿主的 .dsh-ac-pinlayer 里（不走行背景图，
+     *     背景图会被行内伪元素/上层绘制盖掉，这正是 v4 图钉一直"看不见"的原因）
+     *   - 位置由 pinAnchorFor() 实测：折叠行固定在「时间胶囊之后、摘要之前」的槽位，
+     *     展开行放在正文首字之前
+     *   - 悬停整行 → 钉子变红（行上打 data-ac-hot，由 CSS 上色）
+     * ================================================================== */
+    const PIN_HALF = 11;          /* 22px 按钮的一半 */
+    const PIN_SLOT_X = 8 + 86;    /* 时间胶囊：left 8px + 宽 86px */
+
+    let pinLayerEl = null;
+    let pinHostEl = null;
+    let pinHostPatched = null;    /* 被我们改成 relative 的宿主，卸载时还原 */
+    let pinObserver = null;
+    let pinObservedFlow = null;
+    let pinRaf = 0;
+    let pinTimer = 0;
+    let pinSig = '';
+    let pinAt = 0;
+    let pinHotId = '';
+    let pinBound = false;
+    let pinCtx = null;
+    const pinBtns = new Map();    /* turn id -> button */
+
+    function pinCtx2d() {
+      if (pinCtx === null) {
+        try { pinCtx = document.createElement('canvas').getContext('2d'); } catch (err) { pinCtx = null; }
+      }
+      return pinCtx;
+    }
+
+    function pinFontOf(cs) {
+      if (cs === null || cs === undefined) return '12px sans-serif';
+      if (cs.font) return cs.font;
+      return (cs.fontSize || '12px') + ' ' + (cs.fontFamily || 'sans-serif');
+    }
+
+    function pinChWidth(font) {
+      const c = pinCtx2d();
+      if (c === null) return 7;
+      try { c.font = font; return c.measureText('0').width; } catch (err) { return 7; }
+    }
+
+    /* 气泡里第一个可见字符的 client 坐标；取不到就退回 padding 估算。 */
+    function pinFirstTextPoint(root) {
+      try {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, null);
+        let node = walker.nextNode();
+        let guard = 0;
+        while (node !== null && guard < 200) {
+          guard += 1;
+          const text = String(node.nodeValue || '');
+          if (text.replace(/\s+/g, '') !== '') {
+            const rng = document.createRange();
+            rng.setStart(node, 0);
+            rng.setEnd(node, 1);
+            const rect = rng.getBoundingClientRect();
+            if (rect.width > 0 && rect.height > 0) return { x: rect.left, y: rect.top + rect.height / 2 };
+          }
+          node = walker.nextNode();
+        }
+      } catch (err) { /* 退回估算 */ }
+      const cs = window.getComputedStyle(root);
+      const r = root.getBoundingClientRect();
+      return { x: r.left + (parseFloat(cs.paddingLeft) || 0), y: r.top + r.height / 2 };
+    }
+
+    /**
+     * 钉子落点（client 坐标）。
+     * 折叠行：固定槽位「时间胶囊右缘 + 间隙」，与摘要文字长短无关 → 用户要的"固定住"。
+     * 展开行：正文首字前一个字符宽 + 半个按钮，垂直对齐那一行文字。
+     */
+    function pinAnchorFor(row) {
+      const box = row.getBoundingClientRect();
+      if (!(box.width > 60 && box.height > 0)) return null;
+      if (row.getAttribute(ATTR.line) === '1') {
+        const stamp = row.getAttribute(ATTR.time) || '';
+        const x = stamp === ''
+          ? box.left + 20 + PIN_HALF
+          : box.left + PIN_SLOT_X + 6 + PIN_HALF;
+        return { x: Math.min(x, box.right - 34), y: box.top + box.height / 2 };
+      }
+      const bubble = bubbleOf(row);
+      const host = bubble === null ? row : bubble;
+      const pt = pinFirstTextPoint(host);
+      const font = pinFontOf(window.getComputedStyle(host));
+      const bubbleBox = host.getBoundingClientRect();
+      const floor = box.left + PIN_HALF + 2;
+      const gutter = bubbleBox.left - PIN_HALF - 4;   /* 气泡外的左侧空白 */
+      const want = pt.x - pinChWidth(font) - PIN_HALF;
+      const limit = gutter >= floor ? gutter : pt.x - PIN_HALF;
+      return { x: Math.max(floor, Math.min(limit, want)), y: pt.y };
+    }
+
+    function bubbleOf(row) {
+      try { return row.querySelector(BUBBLE_SEL); } catch (err) { return null; }
+    }
+
+    /* 一轮一行：折叠行本身就是行；展开行取最外层那个带气泡的行 */
+    function pinRowsNow(flow) {
+      const out = [];
+      let all = null;
+      try { all = flow.querySelectorAll(ITEM_SEL); } catch (err) { all = null; }
+      if (all === null) return out;
+      const seen = new Set();
+      for (let i = 0; i < all.length; i += 1) {
+        const row = all[i];
+        const id = row.getAttribute('data-chat-turn');
+        if (id === null || id === '' || seen.has(id)) continue;
+        const folded = row.getAttribute(ATTR.line) === '1';
+        if (folded !== true) {
+          if (row.getAttribute(ATTR.hidden) === '1') continue;
+          if (row.querySelector(BUBBLE_SEL) === null) continue;
+          if (row.closest(ITEM_SEL) !== row) continue;
+        }
+        seen.add(id);
+        out.push(row);
+      }
+      return out;
+    }
+
+    /* 钉子图标：内联 SVG + currentColor，颜色完全由 CSS 控制（emoji 是红的、改不动） */
+    function pinGlyph(btn) {
+      if (btn.firstChild !== null) return;
+      try {
+        const ns = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(ns, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('width', '14');
+        svg.setAttribute('height', '14');
+        svg.setAttribute('aria-hidden', 'true');
+        svg.setAttribute('focusable', 'false');
+        const path = document.createElementNS(ns, 'path');
+        path.setAttribute('fill', 'currentColor');
+        path.setAttribute('d', 'M16 9V4h1c.55 0 1-.45 1-1s-.45-1-1-1H7c-.55 0-1 .45-1 1s.45 1 1 1h1v5c0 1.66-1.34 3-3 3v2h5.97v7l1 1 1-1v-7H19v-2c-1.66 0-3-1.34-3-3z');
+        svg.appendChild(path);
+        btn.appendChild(svg);
+      } catch (err) { log('warn', 'pin glyph failed', err); }
+    }
+
+    /* 输入框（composer）会盖住列表底部；落在它下面的钉子不画，免得浮在输入框上 */
+    function pinComposerRect() {
+      try {
+        const el = document.querySelector('[data-slot^="conversation.composer"], #composer');
+        if (el === null) return null;
+        const r = el.getBoundingClientRect();
+        return r.height > 0 && r.width > 0 ? r : null;
+      } catch (err) { return null; }
+    }
+
+    function pinEnsureHost(flow) {
+      let host = null;
+      try { host = chatScrollerFor(flow); } catch (err) { host = null; }
+      if (host === null) host = document.body;
+      if (host !== pinHostEl) {
+        pinHostEl = host;
+        pinLayerEl = null;
+        pinBtns.clear();
+      }
+      /* 绝对定位层必须落在有定位上下文的宿主里，否则坐标会相对更远祖先解析 → 钉子跑到屏幕外 */
+      if (host !== document.body) {
+        try {
+          if (window.getComputedStyle(host).position === 'static') {
+            host.style.position = 'relative';
+            pinHostPatched = host;
+          }
+        } catch (err) { /* ignore */ }
+      }
+      return host;
+    }
+
+    function pinEnsureLayer(host) {
+      if (pinLayerEl !== null && pinLayerEl.parentNode === host) return pinLayerEl;
+      const layer = document.createElement('div');
+      layer.className = 'dsh-ac-pinlayer';
+      try {
+        layer.addEventListener('click', function (ev) {
+          const btn = ev.target && ev.target.closest ? ev.target.closest('.dsh-ac-pin') : null;
+          if (btn === null || btn === undefined) return;
+          ev.preventDefault();
+          ev.stopPropagation();
+          const id = btn.getAttribute('data-ac-for');
+          if (id === null || id === '') return;
+          try { togglePin(id); } catch (err) { log('warn', 'pin toggle failed', err); }
+          pinSig = '';
+          schedulePinSync();
+        }, true);
+      } catch (err) { log('warn', 'pin layer bind failed', err); }
+      try { host.appendChild(layer); } catch (err) { log('warn', 'pin layer append failed', err); }
+      pinLayerEl = layer;
+      pinBtns.clear();
+      return layer;
+    }
+
+    function pinDropAll() {
+      pinBtns.forEach(function (btn) {
+        try { if (btn.parentNode !== null) btn.parentNode.removeChild(btn); } catch (err) { /* ignore */ }
+      });
+      pinBtns.clear();
+      if (pinLayerEl !== null && pinLayerEl.parentNode !== null) {
+        try { pinLayerEl.parentNode.removeChild(pinLayerEl); } catch (err) { /* ignore */ }
+      }
+      pinLayerEl = null;
+      pinSig = '';
+    }
+
+    /** 只读一批（量行），再写一批（摆按钮），中间不交替读写，避免逐行强制重排。 */
+    /* 文案可能因语言切换而变；按钮已在场时不重新量位置，只刷标签 */
+    function pinRefreshLabels() {
+      pinBtns.forEach(function (btn, id) {
+        if (btn === null || btn.isConnected !== true) return;
+        const label = S.pinned.has(id) ? t('unpin') : t('pin');
+        if (btn.getAttribute('aria-label') !== label) {
+          btn.setAttribute('aria-label', label);
+          btn.setAttribute('title', label);
+        }
+      });
+    }
+
+    function syncPins(force) {
+      const flow = S.flow;
+      if (S.cfg.pin !== true || flow === null || flow.isConnected !== true) { pinDropAll(); return; }
+      const rows = pinRowsNow(flow);
+      if (rows.length === 0) { pinDropAll(); return; }
+      const first = rows[0].getAttribute('data-chat-turn') || '';
+      const sig = rows.length + '|' + first + '|' + S.pinned.size + '|' + String(S.expandedId) + '|' + t('pin') + '|' + (pinHostEl === null ? 'n' : 'h');
+      if (force !== true && sig === pinSig) { pinRefreshLabels(); return; }
+      const nowAt = Date.now();
+      if (force !== true && nowAt - pinAt < 60) return;
+      pinAt = nowAt;
+      pinSig = sig;
+
+      const host = pinEnsureHost(flow);
+      const layer = pinEnsureLayer(host);
+      const isBody = host === document.body;
+      const blocker = pinComposerRect();
+      const hostBox = isBody ? { left: 0, top: 0 } : host.getBoundingClientRect();
+      const scrollX = isBody ? (window.pageXOffset || 0) : (host.scrollLeft || 0);
+      const scrollY = isBody ? (window.pageYOffset || 0) : (host.scrollTop || 0);
+
+      const anchors = [];
+      for (let i = 0; i < rows.length; i += 1) {
+        const a = pinAnchorFor(rows[i]);
+        if (a !== null) anchors.push({ row: rows[i], a: a });
+      }
+
+      const live = new Set();
+      for (let i = 0; i < anchors.length; i += 1) {
+        const row = anchors[i].row;
+        const id = row.getAttribute('data-chat-turn');
+        live.add(id);
+        let btn = pinBtns.get(id);
+        if (btn === undefined || btn.isConnected !== true) {
+          btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'dsh-ac-pin';
+          btn.setAttribute('data-ac-for', id);
+          layer.appendChild(btn);
+          pinBtns.set(id, btn);
+        }
+        const on = S.pinned.has(id);
+        pinGlyph(btn);
+        btn.setAttribute('data-ac-on', on ? '1' : '0');
+        if (id === pinHotId) btn.setAttribute('data-ac-hot', '1');
+        else btn.removeAttribute('data-ac-hot');
+        const label = on ? t('unpin') : t('pin');
+        btn.setAttribute('aria-label', label);
+        btn.setAttribute('title', label);
+        const ax = anchors[i].a.x;
+        const ay = anchors[i].a.y;
+        const viewTop = isBody ? 0 : hostBox.top;
+        const viewBottom = isBody ? (window.innerHeight || 0) : hostBox.top + host.clientHeight;
+        let hide = ay < viewTop + 1 || ay > viewBottom - 1;
+        if (hide !== true && blocker !== null && ax > blocker.left - 6 && ax < blocker.right + 6 && ay > blocker.top && ay < blocker.bottom) hide = true;
+        btn.style.display = hide ? 'none' : '';
+        btn.style.left = (ax - hostBox.left + scrollX) + 'px';
+        btn.style.top = (ay - hostBox.top + scrollY) + 'px';
+      }
+
+      const dead = [];
+      pinBtns.forEach(function (btn, id) { if (!live.has(id)) dead.push(id); });
+      for (let i = 0; i < dead.length; i += 1) {
+        const btn = pinBtns.get(dead[i]);
+        pinBtns.delete(dead[i]);
+        if (btn !== undefined && btn.parentNode !== null) {
+          try { btn.parentNode.removeChild(btn); } catch (err) { /* ignore */ }
+        }
+      }
+    }
+
+    function schedulePinSync() {
+      if (pinRaf !== 0) window.cancelAnimationFrame(pinRaf);
+      pinRaf = window.requestAnimationFrame(function () {
+        pinRaf = 0;
+        syncPins(false);
+      });
+      if (pinTimer !== 0) window.clearTimeout(pinTimer);
+      pinTimer = window.setTimeout(function () {
+        pinTimer = 0;
+        syncPins(false);
+      }, 120);
+    }
+
+    /* 悬停整行 → 该行钉子变红（按钮不在行里，只能用 id 映射） */
+    function pinHover(ev) {
+      const node = ev.target;
+      if (node === null || node === undefined || typeof node.closest !== 'function') return;
+      const row = node.closest(ITEM_SEL);
+      const id = row === null || row === undefined ? '' : (row.getAttribute('data-chat-turn') || '');
+      if (id === '' || id === pinHotId) return;
+      const prev = pinBtns.get(pinHotId);
+      if (prev !== undefined) prev.removeAttribute('data-ac-hot');
+      pinHotId = id;
+      const next = pinBtns.get(id);
+      if (next !== undefined) next.setAttribute('data-ac-hot', '1');
+    }
+
+    function pinHoverOut(ev) {
+      const node = ev.target;
+      if (node === null || node === undefined || typeof node.closest !== 'function') return;
+      const row = node.closest(ITEM_SEL);
+      if (row !== null && row !== undefined) return;   /* 还在某一行里，交给 pinHover 处理 */
+      const prev = pinBtns.get(pinHotId);
+      if (prev !== undefined) prev.removeAttribute('data-ac-hot');
+      pinHotId = '';
+    }
+
+    function pinWatchFlow() {
+      const flow = S.flow;
+      if (flow === null) return;
+      if (pinObserver !== null && pinObservedFlow === flow) return;
+      if (pinObserver !== null) {
+        try { pinObserver.disconnect(); } catch (err) { /* ignore */ }
+        pinObserver = null;
+      }
+      pinObservedFlow = flow;
+      try {
+        pinObserver = new MutationObserver(function () { schedulePinSync(); });
+        pinObserver.observe(flow, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: [ATTR.line, ATTR.pinned, ATTR.time, ATTR.text],
+        });
+      } catch (err) {
+        pinObserver = null;
+        log('warn', 'pin observer failed', err);
+      }
+    }
+
+    function pinStart() {
+      if (pinBound !== true) {
+        pinBound = true;
+        try {
+          window.addEventListener('resize', schedulePinSync, { passive: true });
+          window.addEventListener('scroll', schedulePinSync, true);
+          document.addEventListener('pointerover', pinHover, true);
+          document.addEventListener('pointerout', pinHoverOut, true);
+        } catch (err) { log('warn', 'pin bind failed', err); }
+      }
+      pinWatchFlow();
+      syncPins(true);
+      schedulePinSync();
+    }
+
+    function pinStop() {
+      if (pinObserver !== null) {
+        try { pinObserver.disconnect(); } catch (err) { /* ignore */ }
+        pinObserver = null;
+      }
+      pinObservedFlow = null;
+      if (pinRaf !== 0) { window.cancelAnimationFrame(pinRaf); pinRaf = 0; }
+      if (pinTimer !== 0) { window.clearTimeout(pinTimer); pinTimer = 0; }
+      if (pinBound === true) {
+        pinBound = false;
+        try {
+          window.removeEventListener('resize', schedulePinSync);
+          window.removeEventListener('scroll', schedulePinSync, true);
+          document.removeEventListener('pointerover', pinHover, true);
+          document.removeEventListener('pointerout', pinHoverOut, true);
+        } catch (err) { /* ignore */ }
+      }
+      pinDropAll();
+      pinHotId = '';
+      if (pinHostPatched !== null) {
+        try { pinHostPatched.style.position = ''; } catch (err) { /* ignore */ }
+        pinHostPatched = null;
+      }
+      pinHostEl = null;
+      pinCtx = null;
+    }
+
+    /* ================================================================== *
      * 11. 调度：所有异步入口都经过这里，stop() 之后一律不跑
      * ================================================================== */
     function schedule(delay) {
@@ -1825,6 +2236,7 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (!S.started || S.disposed) return;
       safeRender(false);
+      try { schedulePinSync(); } catch (err) { /* 图钉标签每秒兜底刷新 */ }
       S.idleTimer = setTimeout(idleTick, T.idleTick);
     }
 
@@ -2005,6 +2417,7 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
       startObserver(S.flow);
       startBodyObserver();
       safeRender(true);
+      try { pinStart(); } catch (err) { log('warn', 'pin start failed', err); }
       idleTick();
       return true;
     }
@@ -2025,6 +2438,7 @@ const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
       hidePreview();
+      try { pinStop(); } catch (err) { log('warn', 'pin stop failed', err); }
       offAll();
       restoreDom();
       resetState();

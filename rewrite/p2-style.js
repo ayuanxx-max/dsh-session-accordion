@@ -2,69 +2,54 @@
     /* ================================================================== *
      * 4. 样式：一个 <style>，全部由属性驱动；没有一行样式靠 JS 逐行写
      * ================================================================== */
-    const PIN_ON = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%234D6BFE%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
-    const PIN_LAYOUT = 'background-position:100px 50%,2px 50%!important;background-size:14px 14px,12px 12px!important;background-repeat:no-repeat!important;';
-const PIN_OFF = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%239AA0A6%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
-const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%23E5484D%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
+    /* 折叠行视觉参照 3.1.2：时间胶囊 86px 固定宽 -> 图钉固定槽位 -> 摘要自 124px 起 */
     const CHEVRON = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2712%27%20height=%2712%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%23909090%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpolyline%20points=%279%206%2015%2012%209%2018%27/%3E%3C/svg%3E")';
 
-    /* 图钉几何：折叠行 22×22 画在 left=100px（无时间戳 12px）；展开钉住行 16×16 画在气泡左缘。
-       ::after 的 left 是摘要文字的左内缩，图钉右缘与它的间隙被约束在 3..14px。 */
     const CSS = [
       '#' + STYLE_ID + '-live{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;',
       'overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
 
-      /* 折叠：过程节点整块隐藏 */
       '[data-ac-hidden="1"]{display:none!important}',
 
-      /* 折叠行本体：一行、灰底、可点 */
       '[data-ac-user="1"]{position:relative}',
       '[data-ac-line="1"]{display:block!important;box-sizing:border-box!important;position:relative!important;',
-      'overflow:hidden!important;white-space:nowrap!important;min-height:36px!important;',
-      'margin:2px 2px 6px!important;padding:9px 34px 9px 20px!important;',
-      'border:0!important;border-left:3px solid transparent!important;border-radius:10px!important;',
-      'background-color:var(--dsw-alias-bg-elevated,#f4f4f5)!important;' + 'background-image:' + CHEVRON + '!important;',
-      'background-repeat:no-repeat!important;background-position:2px 50%!important;background-size:12px 12px!important;',
+      'overflow:hidden!important;white-space:nowrap!important;height:32px!important;max-height:32px!important;',
+      'margin:2px 2px 6px!important;padding:0 34px 0 0!important;border-left:3px solid transparent!important;',
+      'border-radius:10px!important;background-color:rgba(127,127,127,.10)!important;',
+      'background-image:' + CHEVRON + '!important;background-repeat:no-repeat!important;',
+      'background-position:right 9px 50%!important;background-size:12px 12px!important;',
       'box-shadow:none!important;outline:none!important;cursor:pointer!important;',
       'color:var(--dsw-alias-label-secondary,#6b6b6b)!important;font:inherit!important;text-align:left!important;',
-      'transition:background-color .12s ease,border-color .12s ease!important}',
-
-      /* 折叠行里的真实内容全部藏起来（保留在无障碍树里不现实，故整体 aria-hidden 由行标签接管） */
+      'transition:background-color .12s ease,box-shadow .12s ease!important}',
       '[data-ac-line="1"]>*{display:none!important}',
-      '[data-ac-line="1"]{height:36px!important;max-height:36px!important;min-height:36px!important}',
 
-      /* 时间胶囊 */
-      '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:20px;top:50%;',
-      'transform:translateY(-50%);font:11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;',
-      'color:var(--dsw-alias-label-tertiary,#9a9a9a);letter-spacing:-.2px;pointer-events:none}',
+      '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:8px;top:50%;',
+      'transform:translateY(-50%);width:86px;text-align:center;font:11px/18px ui-monospace,SFMono-Regular,Consolas,monospace;',
+      'border-radius:999px;letter-spacing:.02em;font-variant-numeric:tabular-nums;',
+      'color:var(--dsw-alias-label-tertiary,#9aa0a6);background:rgba(127,127,127,.16);pointer-events:none}',
       '[data-ac-line="1"]:not([data-ac-time])::before{content:none}',
 
-      /* 提问摘要：单行省略号 */
-      '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:130px;right:34px;top:50%;',
+      '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:124px;right:34px;top:50%;',
       'transform:translateY(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
       'font-weight:500;color:var(--dsw-alias-label-primary,#2f2f2f);pointer-events:none}',
-      '[data-ac-line="1"]:not([data-ac-time])::after{left:42px}',
+      '[data-ac-line="1"]:not([data-ac-time])::after{left:34px}',
 
-      /* 展开行：不着色，保持原生外观 */
       '[data-ac-line="0"]{background:none!important}',
 
-      /* 图钉（折叠行）：可钉 = 22px 钉在 100/12px；已钉 = 实心 */
-      '[data-ac-line="1"][data-ac-pinable="1"]{background-image:' + PIN_OFF + ',' + CHEVRON + '!important;' + PIN_LAYOUT + '}',
-      'background-position:100px 50%!important;background-size:22px 22px!important}',
-      
-      '[data-ac-line="1"][data-ac-pinable="1"]:hover{background-image:' + PIN_HOVER + ',' + CHEVRON + '!important;' + PIN_LAYOUT
-      + 'background-color:color-mix(in srgb,#E5484D 10%,var(--dsw-alias-bg-elevated,#f4f4f5))!important;'
-      + 'border-left-color:#E5484D!important}',
-      '[data-ac-line="1"][data-ac-pinable="1"]:not([data-ac-time]){background-position:20px 50%,2px 50%!important}',
-      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_ON + ',' + CHEVRON + '!important;' + PIN_LAYOUT,
-      'border-left-color:var(--dsw-alias-brand-primary,#2f6bff)!important;',
-      'background-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 8%,var(--dsw-alias-bg-elevated,#f4f4f5))!important}',
+      '[data-ac-line="1"]:hover{background-color:rgba(127,127,127,.16)!important}',
 
-      /* 图钉（钉住且展开）：画进气泡左缘，气泡让出 20px */
-      '[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_ON + '!important;',
-      'background-repeat:no-repeat!important;background-position:2px 50%!important;background-size:16px 16px!important;',
-      'padding-left:20px!important}',
-      '[data-ac-pinned="1"][data-ac-line="1"]{cursor:pointer}',
+      '[data-ac-pinned="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)!important}',
+      '[data-ac-pinned="1"][data-ac-line="1"]{background-color:rgba(111,140,255,.12)!important;cursor:pointer}',
+
+      '.dsh-ac-pinlayer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:60}',
+      '.dsh-ac-pin{position:absolute;left:0;top:0;width:22px;height:22px;margin:0;padding:0;border:0;',
+      'transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;',
+      'font-size:13px;line-height:1;cursor:pointer;opacity:.55;background:transparent;color:var(--dsw-alias-label-tertiary,#9aa0a6);',
+      'border-radius:6px;pointer-events:auto;transition:opacity .12s ease,background-color .12s ease,color .12s ease}',
+      '.dsh-ac-pin svg{display:block;width:14px;height:14px}',
+      '.dsh-ac-pin[data-ac-hot="1"],.dsh-ac-pin:hover{opacity:1;background:rgba(229,72,77,.16);color:#e5484d}',
+      '.dsh-ac-pin[data-ac-on="1"]{opacity:1;color:var(--dsw-alias-brand-primary,#2f6bff)}',
+      '.dsh-ac-pin[data-ac-on="1"]:hover,.dsh-ac-pin[data-ac-on="1"][data-ac-hot="1"]{background:rgba(229,72,77,.16);color:#e5484d}',
 
       /* 新轮淡入 */
       '@keyframes dsh-ac-fade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}',

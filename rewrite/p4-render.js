@@ -216,6 +216,7 @@
         log('info', 'active: turns=' + ids.length + ' expanded=' + String(openId));
       }
       return true;
+          try { schedulePinSync(); } catch (err) { /* 图钉在下一帧跟渲染 */ }
     }
 
     let logged = false;
@@ -281,6 +282,41 @@
       dropAttr(el, ATTR.pinable);
       dropAttr(el, ATTR.pinned);
       dropAttr(el, ATTR.pinlabel);
+      dropVar(el, '--ac-pin-x');
+      dropVar(el, '--ac-text-x');
+    }
+
+    /* 钉子按时间标签的真实宽度定位：紧贴时间之后、正文之前 */
+    const MEAS = { ctx: null, font: '' };
+    function styleVar(el, name, val) {
+      try { el.style.setProperty(name, val); } catch (err) { /* ignore */ }
+    }
+    function dropVar(el, name) {
+      try { if (el && el.style && el.style.removeProperty) el.style.removeProperty(name); } catch (err) { /* ignore */ }
+    }
+    function textWidth(el, text) {
+      try {
+        if (MEAS.ctx === null) MEAS.ctx = document.createElement('canvas').getContext('2d');
+        if (MEAS.ctx !== null) {
+          const cs = getComputedStyle(el, '::before');
+          const font = cs && cs.font ? cs.font : getComputedStyle(el).font;
+          if (font !== MEAS.font) { MEAS.ctx.font = font; MEAS.font = font; }
+          return MEAS.ctx.measureText(text).width;
+        }
+      } catch (err) { /* ignore */ }
+      return text.length * 7;
+    }
+    function placePin(user) {
+      const stamp = user.getAttribute(ATTR.time) || '';
+      const base = 20;
+      if (stamp === '') {
+        styleVar(user, '--ac-pin-x', base + 'px');
+        styleVar(user, '--ac-text-x', (base + 22) + 'px');
+        return;
+      }
+      const x = Math.round(base + textWidth(user, stamp) + 10);
+      styleVar(user, '--ac-pin-x', x + 'px');
+      styleVar(user, '--ac-text-x', (x + 22) + 'px');
     }
 
     function paintPins(flow, gs) {
@@ -293,14 +329,11 @@
           if (parts === null || parts.user === null) continue;
           const user = parts.user;
           keep.add(user);
-          const folded = user.getAttribute(ATTR.line) === '1';
           const on = S.pinned.has(group.id);
-          if (!on && !folded) { clearPin(user); continue; }
           setAttr(user, ATTR.pinable, '1');
           if (on) setAttr(user, ATTR.pinned, '1'); else dropAttr(user, ATTR.pinned);
-          const want = on ? t('unpin') : t('pin');
-          setAttr(user, ATTR.pinlabel, want);
-          if (!folded && !on) clearPin(user);
+          setAttr(user, ATTR.pinlabel, on ? t('unpin') : t('pin'));
+          placePin(user);
         }
       }
       let stale = null;

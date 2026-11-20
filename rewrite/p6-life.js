@@ -20,6 +20,7 @@
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (!S.started || S.disposed) return;
       safeRender(false);
+      try { schedulePinSync(); } catch (err) { /* 图钉标签每秒兜底刷新 */ }
       S.idleTimer = setTimeout(idleTick, T.idleTick);
     }
 
@@ -200,6 +201,7 @@
       startObserver(S.flow);
       startBodyObserver();
       safeRender(true);
+      try { pinStart(); } catch (err) { log('warn', 'pin start failed', err); }
       idleTick();
       return true;
     }
@@ -220,6 +222,7 @@
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
       hidePreview();
+      try { pinStop(); } catch (err) { log('warn', 'pin stop failed', err); }
       offAll();
       restoreDom();
       resetState();

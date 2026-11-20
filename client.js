@@ -681,14 +681,13 @@ window.__ModuleLoader__.load({
     function groups(flow) {
       const out = [];
       const byId = new Map();
-      let kids = null;
-      try { kids = flow.children; } catch (err) { kids = null; }
-      if (kids === null) return out;
-      for (let i = 0; i < kids.length; i += 1) {
-        const el = kids[i];
+      let all = [];
+      try { all = flow.querySelectorAll(ITEM_SEL); } catch (err) { all = []; }
+      for (let i = 0; i < all.length; i += 1) {
+        const el = all[i];
         if (el === null || el.nodeType !== 1) continue;
         let id = '';
-        try { id = el.getAttribute('data-chat-turn') || ''; } catch (err) {
+        try { id = el.getAttribute(ITEM_ID_ATTR()) || ''; } catch (err) {
           log('warn', 'row unreadable', err);
           continue;
         }
@@ -2374,13 +2373,21 @@ window.__ModuleLoader__.load({
           } catch (err) { /* 注入不可用就靠直连 */ }
           try { installWithdrawGuard(ctx); } catch (err) { /* 同上 */ }
           try {
-            if (typeof ctx.effect === 'function') {
-              ctx.effect(function () {
+            /* Cordis: ctx.effect(cb) 会立即执行 cb，返回值才是销毁函数；ctx.on('dispose') 同义。
+             * 早期写成 ctx.effect(function () { stop(); }) 等于装上即自毁，真机表现为「完全没功能」。 */
+            if (typeof ctx.on === 'function') {
+              ctx.on('dispose', function () {
                 try { stop(); } catch (err) { log('warn', 'stop failed', err); }
+              });
+            } else if (typeof ctx.effect === 'function') {
+              ctx.effect(function () {
+                return function () {
+                  try { stop(); } catch (err) { log('warn', 'stop failed', err); }
+                };
               });
             }
           } catch (err) {
-            log('warn', 'effect registration failed', err);
+            log('warn', 'dispose registration failed', err);
           }
         } else {
           try { installWithdrawGuard(null); } catch (err) { /* 同上 */ }

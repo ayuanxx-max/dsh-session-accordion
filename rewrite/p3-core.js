@@ -283,14 +283,13 @@
     function groups(flow) {
       const out = [];
       const byId = new Map();
-      let kids = null;
-      try { kids = flow.children; } catch (err) { kids = null; }
-      if (kids === null) return out;
-      for (let i = 0; i < kids.length; i += 1) {
-        const el = kids[i];
+      let all = [];
+      try { all = flow.querySelectorAll(ITEM_SEL); } catch (err) { all = []; }
+      for (let i = 0; i < all.length; i += 1) {
+        const el = all[i];
         if (el === null || el.nodeType !== 1) continue;
         let id = '';
-        try { id = el.getAttribute('data-chat-turn') || ''; } catch (err) {
+        try { id = el.getAttribute(ITEM_ID_ATTR()) || ''; } catch (err) {
           log('warn', 'row unreadable', err);
           continue;
         }

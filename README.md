@@ -14,6 +14,13 @@
 
 ---
 
+## v4 重写（本地，未发布）· v4 rewrite (local, unreleased)
+
+`client.js` 现在是**生成物**：可维护源码在 `rewrite/p1..p7`，用 `python rewrite\build.py` 拼接，
+`python rewrite\build.py --check` 校验二者一致。行为契约、开关、诊断入口与前几版完全相同
+（同一套 17 个场景 / 72 个断言），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
+细节见 [rewrite/README.md](rewrite/README.md) 与 [docs/spec-behaviors.md](docs/spec-behaviors.md) §23。
+
 ## 本次更新（3.0）· What's new in 3.0
 
 > 下面是本次更新的功能清单，**详细操作说明在正文里**：中文见 [功能与使用](#功能与使用)，English see

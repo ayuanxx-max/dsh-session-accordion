@@ -23,33 +23,29 @@
 **会话流 DOM**
 
 - 轮次容器：`[data-chat-turn="<id>"]`（同一 id 的过程节点与用户气泡是**兄弟节点**，不是 wrapper）
-- 过程节点标记：`data-chat-flow-kind="turn-process"`
 
 **插件写入的属性**
 
-`data-ac-hidden` `data-ac-line` `data-ac-user` `data-ac-text` `data-ac-time` `data-ac-fresh` `data-ac-pinned` `data-ac-pinable` `data-ac-pinlabel` `data-ac-pinbox` `data-ac-day` `data-ac-filtered` `data-ac-hit` `data-ac-theme` `data-chat-turn` `data-chat-flow-kind` `data-active` `data-ft-depth` `data-session-id` `data-session` `data-ft-session` `data-id` `data-ac-for` `data-ac-pos`
+`data-chat-flow-kind` `data-ac-hidden` `data-ac-line` `data-ac-user` `data-ac-text` `data-ac-time` `data-ac-fresh` `data-ac-pinned` `data-ac-pinable` `data-ac-pinlabel` `data-ac-day` `data-ac-filtered` `data-ac-hit` `data-ac-theme` `data-session-id` `data-session` `data-ft-session` `data-id` `data-active` `data-chat-turn` `data-ft-depth` `data-ft-title` `data-slot`
 
 **页面全局（脚本可直接读）**
 
 - `__acOwner`
-- `__dshAccordion`
-- `__acAudit`
-- `__acForget`
 - `__acReport`
+- `__acAudit`
+- `__acConfig`
 - `__acStop`
 - `__acStart`
-- `__acConfig`
-- `__acAnnounce`
+- `__acForget`
 - `__acSearch`
+- `__acAnnounce`
 - `__acDebug`
+- `__dshAccordion`
 - `__acWithdrawGuard`
-
-**日志前缀**（抓 warn/info 时按这些过滤）
-
-`[auto-collapse]`
 
 ## 3. 功能清单
 
+- v4 重写（本地，未发布）· v4 rewrite (local, unreleased)
 - 本次更新（3.0）· What's new in 3.0
 - 本次更新功能清单（中文）
 - What's new in 3.0 (English)
@@ -63,7 +59,6 @@
 - 工作原理
 - 诊断
 - 兼容性
-- 已知限制
 
 ## 4. 自检入口
 

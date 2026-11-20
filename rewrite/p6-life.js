@@ -1,0 +1,457 @@
+
+    /* ================================================================== *
+     * 11. 调度：所有异步入口都经过这里，stop() 之后一律不跑
+     * ================================================================== */
+    function schedule(delay) {
+      if (!S.started || S.disposed) return;
+      const d = typeof delay === 'number' && delay > 0 ? delay : 0;
+      if (S.timer !== 0) {
+        if (d > 0) return;
+        clearTimeout(S.timer);
+        S.timer = 0;
+      }
+      S.timer = setTimeout(function () {
+        S.timer = 0;
+        safeRender(false);
+      }, d);
+    }
+
+    function idleTick() {
+      if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
+      if (!S.started || S.disposed) return;
+      safeRender(false);
+      S.idleTimer = setTimeout(idleTick, T.idleTick);
+    }
+
+    function safeRender(force) {
+      try {
+        return render(force === true);
+      } catch (err) {
+        log('warn', 'render failed', err);
+        return false;
+      }
+    }
+
+    /* ================================================================== *
+     * 12. 观察者：只有「行出现/换代」才同步跑，其它交给 12ms 合并
+     * ================================================================== */
+    function nodeHasTurn(node) {
+      if (node === null || node.nodeType !== 1) return false;
+      try {
+        if (node.getAttribute('data-chat-turn') !== null) return true;
+        return node.querySelector !== undefined && node.querySelector(ITEM_SEL) !== null;
+      } catch (err) {
+        return false;
+      }
+    }
+
+    function onMutation(records) {
+      if (!S.started || S.disposed) return;
+      DBG.counters.mut += 1;
+      let rowChanged = false;
+      let textTouched = false;
+      for (let i = 0; i < records.length; i += 1) {
+        const rec = records[i];
+        if (rec.type === 'attributes') { rowChanged = true; break; }
+        for (let k = 0; k < rec.addedNodes.length; k += 1) {
+          if (nodeHasTurn(rec.addedNodes[k])) { rowChanged = true; break; }
+        }
+        if (rowChanged) break;
+        /* 行内文字被改（流式/等长替换）：摘要要跟着变，但不必同步跑 */
+        if (textTouched !== true) {
+          let inner = null;
+          try { inner = rec.target !== null && rec.target.nodeType === 1 ? rec.target.closest(ITEM_SEL) : null; } catch (err) { inner = null; }
+          if (inner !== null) textTouched = true;
+        }
+      }
+      if (!rowChanged) {
+        /* 行被移除（清空会话 / 虚拟列表回收）：结构变了，下一拍重算入口与折叠 */
+        let nodeGone = false;
+        for (let i = 0; i < records.length; i += 1) {
+          if (records[i].removedNodes.length > 0) { nodeGone = true; break; }
+        }
+        if (textTouched === true || nodeGone === true) {
+          S.lastIdleSig = '';
+          schedule(nodeGone === true ? 0 : 40);
+        }
+        return;
+      }
+      const now = Date.now();
+      if (now - S.lastSyncAt < T.syncFloor) { schedule(T.syncFloor); return; }
+      S.lastSyncAt = now;
+      safeRender(true);
+    }
+
+    /** 侧栏增删（分叉徽标跟着变）不经过对话流，单独盯 body 的一层子节点。 */
+    function startBodyObserver() {
+      if (S.bodyObserver !== null) { try { S.bodyObserver.disconnect(); } catch (err) { /* 已断开 */ } }
+      if (document.body === null) { S.bodyObserver = null; return; }
+      try {
+        S.bodyObserver = new MutationObserver(function (records) {
+          for (let i = 0; i < records.length; i += 1) {
+            const nodes = records[i].addedNodes.length > 0 ? records[i].addedNodes : records[i].removedNodes;
+            for (let k = 0; k < nodes.length; k += 1) {
+              const n = nodes[k];
+              if (n === null || n.nodeType !== 1) continue;
+              let hit = false;
+              let flowMoved = false;
+              try {
+                hit = n.hasAttribute('data-ft-depth') || n.hasAttribute('data-ft-session') ||
+                  (n.querySelector !== undefined && n.querySelector('[data-ft-depth]') !== null);
+                flowMoved = n.hasAttribute('data-slot') ||
+                  (n.querySelector !== undefined && n.querySelector(FLOW_SEL) !== null);
+              } catch (err) { hit = false; flowMoved = false; }
+              if (flowMoved) { S.flow = null; hit = true; }
+              if (hit) {
+                S.lastIdleSig = '';
+                if (S.started === true && S.disposed !== true) schedule(0);
+                return;
+              }
+            }
+          }
+        });
+        S.bodyObserver.observe(document.body, { childList: true });
+      } catch (err) {
+        S.bodyObserver = null;
+      }
+    }
+
+    function startObserver(flow) {
+      if (S.observer !== null) { try { S.observer.disconnect(); } catch (err) { /* 已断开 */ } }
+      const target = flow !== null ? flow : document.body;
+      if (target === null) return;
+      try {
+        S.observer = new MutationObserver(onMutation);
+        S.observer.observe(target, {
+          childList: true, subtree: true, attributes: true, attributeFilter: ['data-chat-turn'],
+        });
+      } catch (err) {
+        S.observer = null;
+        log('warn', 'observer unavailable', err);
+      }
+    }
+
+    /* ================================================================== *
+     * 13. 生命周期：start 装 / stop 卸，两边的清单必须一一对应
+     * ================================================================== */
+    function on(target, type, fn, opts) {
+      if (target === null || target === undefined) return;
+      try { target.addEventListener(type, fn, opts); } catch (err) { return; }
+      S.listeners.push([target, type, fn, opts]);
+    }
+
+    function offAll() {
+      for (let i = 0; i < S.listeners.length; i += 1) {
+        const rec = S.listeners[i];
+        try { rec[0].removeEventListener(rec[1], rec[2], rec[3]); } catch (err) { /* 已经没了 */ }
+      }
+      S.listeners.length = 0;
+      S.hostBound = false;
+      S.host = null;
+    }
+
+    function bindGlobal() {
+      on(document, 'click', onClick, true);
+      on(document, 'keydown', onKeyDown, true);
+      on(document, 'mouseover', onOver, true);
+      on(document, 'mouseout', onOut, true);
+      on(window, 'resize', onResize, { passive: true });
+      on(window, 'orientationchange', onResize, { passive: true });
+      on(document, 'visibilitychange', onVisibility, false);
+      on(window, 'popstate', onRouteChange, false);
+    }
+
+    function onResize() {
+      if (!S.started || S.disposed) return;
+      S.sendCache = null;
+      placeFind();
+      schedule(0);
+    }
+
+    function onRouteChange() {
+      if (!S.started || S.disposed) return;
+      S.sendCache = null;
+      S.lastIdleSig = '';
+      schedule(0);
+    }
+
+    function onVisibility() {
+      if (!S.started || S.disposed) return;
+      if (document.visibilityState === 'hidden') { S.hiddenSince = Date.now(); return; }
+      const away = S.hiddenSince === 0 ? 0 : Date.now() - S.hiddenSince;
+      S.hiddenSince = 0;
+      if (away > T.hiddenReset) S.lastIdleSig = '';
+      schedule(0);
+    }
+
+    function start() {
+      if (S.started && S.disposed !== true) return true;
+      S.disposed = false;
+      S.started = false;
+      window.__acOwner = true;
+      installGlobals();
+      try { ensureStyle(); } catch (err) { log('warn', 'style failed', err); }
+      applyTheme();
+      S.flow = findFlow();
+      if (S.flow !== null) adoptScroller(true);
+      S.started = true;
+      ensureLive();
+      bindGlobal();
+      startObserver(S.flow);
+      startBodyObserver();
+      safeRender(true);
+      idleTick();
+      return true;
+    }
+
+    function stop() {
+      const wasStarted = S.started;
+      S.started = false;
+      S.disposed = true;
+      if (S.observer !== null) {
+        try { S.observer.disconnect(); } catch (err) { /* 已断开 */ }
+        S.observer = null;
+      }
+      if (S.bodyObserver !== null) {
+        try { S.bodyObserver.disconnect(); } catch (err) { /* 已断开 */ }
+        S.bodyObserver = null;
+      }
+      if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
+      if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
+      if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      hidePreview();
+      offAll();
+      restoreDom();
+      resetState();
+      window.__acOwner = false;
+      return wasStarted;
+    }
+
+    function restoreDom() {
+      try {
+        const rows = document.querySelectorAll('[' + ATTR.user + ']');
+        for (let i = 0; i < rows.length; i += 1) {
+          const el = rows[i];
+          el.removeAttribute('role');
+          el.removeAttribute('tabindex');
+          el.removeAttribute('aria-expanded');
+          el.removeAttribute('aria-label');
+        }
+      } catch (err) { /* 结构已不在 */ }
+      let all = [];
+      try {
+        const sel = ALL_ATTRS.map(function (a) { return '[' + a + ']'; }).join(',');
+        all = document.querySelectorAll(sel);
+      } catch (err) { all = []; }
+      for (let i = 0; i < all.length; i += 1) {
+        for (let k = 0; k < ALL_ATTRS.length; k += 1) all[i].removeAttribute(ALL_ATTRS[k]);
+      }
+      let junk = [];
+      try { junk = document.querySelectorAll('.dsh-ac-day,.dsh-ac-fork,#dsh-ac-preview,#dsh-ac-search,#dsh-ac-find,#dsh-ac-live'); } catch (err) { junk = []; }
+      for (let i = 0; i < junk.length; i += 1) {
+        if (junk[i].parentNode !== null) junk[i].parentNode.removeChild(junk[i]);
+      }
+      try { document.documentElement.removeAttribute(ATTR.theme); } catch (err) { /* 没有就算了 */ }
+      clearFindGeom();
+      dropStyle();
+      S.previewEl = null;
+      S.findGeom = '';
+    }
+
+    function resetState() {
+      S.expandedId = null;
+      S.userFolded = false;
+      S.seenIds = [];
+      S.disjointSince = 0;
+      S.lastTrackKey = '';
+      S.memKey = '';
+      S.savedState = '';
+      S.pinned = new Set();
+      S.query = '';
+      S.searchOpen = false;
+      S.ime = false;
+      S.matches = [];
+      S.matchIdx = 0;
+      S.searchReturn = null;
+      S.prevFirstId = null;
+      S.prependAt = 0;
+      S.motionAt = 0;
+      S.quietUntil = 0;
+      S.lastIdleSig = '';
+      S.lastDaySig = '';
+      S.lastForkSig = '';
+      S.lastSyncAt = 0;
+      S.hiddenSince = 0;
+      S.sendCache = null;
+      S.findBase = '';
+      S.findRight = 0;
+      S.text = new WeakMap();
+      S.stamp = new WeakMap();
+      S.row = new WeakMap();
+      S.rest = new WeakMap();
+      S.host = null;
+      S.hostBound = false;
+      S.flow = null;
+      S.applyDepth = 0;
+    }
+
+    /** 忘掉「展开到哪」，但保留钉住（钉住是用户的显式决定）。 */
+    function forgetAll() {
+      const key = S.memKey !== '' ? S.memKey : sessionKey();
+      if (key !== '') {
+        const raw = memGet(MEM_PREFIX + key);
+        if (raw !== null) {
+          let parsed = null;
+          try { parsed = JSON.parse(raw); } catch (err) { parsed = null; }
+          if (parsed !== null && typeof parsed === 'object') {
+            const kept = Array.isArray(parsed.pinned) ? parsed.pinned.filter(function (x) { return typeof x === 'string' && x !== ''; }) : [];
+            if (kept.length === 0) memDel(MEM_PREFIX + key);
+            else memSet(MEM_PREFIX + key, JSON.stringify({ pinned: kept }));
+          }
+        }
+      }
+      S.expandedId = null;
+      S.userFolded = false;
+      S.seenIds = [];
+      S.prevFirstId = null;
+      S.prependAt = 0;
+      S.lastTrackKey = '';
+      S.memKey = '';
+      S.savedState = '';
+      S.pinned = new Set();
+      S.matches = [];
+      S.matchIdx = 0;
+      S.query = '';
+      S.lastIdleSig = '';
+      S.lastDaySig = '';
+      S.text = new WeakMap();
+      S.stamp = new WeakMap();
+      hidePreview();
+    }
+
+    /* ================================================================== *
+     * 14. 诊断：report / audit / debug / 全局入口
+     * ================================================================== */
+    function report() {
+      const flow = resolveFlow();
+      const out = { flow: flow !== null, expandedId: S.expandedId, passes: DBG.counters.pass, turns: [] };
+      if (flow === null) return out;
+      const gs = groups(flow);
+      for (let i = 0; i < gs.length; i += 1) {
+        const parts = pick(gs[i]);
+        let stamp = '';
+        let summary = '';
+        let expanded = true;
+        if (parts.user !== null) {
+          stamp = parts.user.getAttribute(ATTR.time) || '';
+          summary = parts.user.getAttribute(ATTR.text) || '';
+          expanded = parts.user.getAttribute(ATTR.line) !== '1';
+        }
+        out.turns.push({
+          id: gs[i].id, expanded: expanded, stamp: stamp,
+          summary: summary.slice(0, 60), items: gs[i].items.length,
+        });
+      }
+      return out;
+    }
+
+    function audit() {
+      const flow = resolveFlow();
+      const gs = flow === null ? [] : groups(flow);
+      let rows = 0;
+      let folded = 0;
+      let days = 0;
+      try {
+        if (flow !== null) {
+          rows = flow.querySelectorAll(ITEM_SEL).length;
+          folded = flow.querySelectorAll('[' + ATTR.line + '="1"]').length;
+        }
+        days = document.querySelectorAll('[' + ATTR.day + ']').length;
+      } catch (err) { /* 结构已变 */ }
+      return {
+        flow: flow !== null, turns: gs.length, rows: rows, folded: folded, days: days,
+        expandedId: S.expandedId, pinned: Array.from(S.pinned).sort(),
+        query: S.query, matches: S.matches.length,
+        cfg: Object.assign({}, S.cfg),
+        stats: Object.assign({}, STATS),
+        counters: Object.assign({}, DBG.counters),
+        host: S.host !== null, passed: DBG.counters.pass,
+      };
+    }
+
+    function rowState(el) {
+      if (el === null || el === undefined) return null;
+      const out = {};
+      for (let i = 0; i < ALL_ATTRS.length; i += 1) out[ALL_ATTRS[i]] = el.getAttribute(ALL_ATTRS[i]);
+      out.label = el.getAttribute('aria-label');
+      out.role = el.getAttribute('role');
+      out.tabindex = el.getAttribute('tabindex');
+      return out;
+    }
+
+    function config(next) {
+      if (next !== null && typeof next === 'object') {
+        for (const k in next) {
+          if (!Object.prototype.hasOwnProperty.call(next, k)) continue;
+          if (!Object.prototype.hasOwnProperty.call(DEFAULT_CFG, k)) continue;
+          S.cfg[k] = next[k];
+        }
+        saveCfg();
+        S.lastIdleSig = '';
+        applyTheme();
+        if (S.started === true) safeRender(true);
+      }
+      return Object.assign({}, S.cfg);
+    }
+
+    function searchApi(mode) {
+      if (mode === true) openSearch();
+      else if (mode === false) closeSearch();
+      else if (S.searchOpen === true) closeSearch();
+      else openSearch();
+      return { open: S.searchOpen, query: S.query, count: S.matches.length };
+    }
+
+    const DBGAPI = {
+      stats: STATS,
+      counters: DBG.counters,
+      state: S,
+      fmtTime: fmtTime,
+      normalizeClock: normalizeClock,
+      t: t,
+      report: report,
+      rowState: rowState,
+      audit: audit,
+      apply: function (force) { return safeRender(force !== false); },
+    };
+
+    const HOST = {
+      version: '3.1.2',
+      report: report,
+      audit: audit,
+      config: config,
+      start: start,
+      stop: stop,
+      forget: forgetAll,
+      search: searchApi,
+      debug: DBGAPI,
+    };
+
+    function installGlobals() {
+      try {
+        window.__acReport = report;
+        window.__acAudit = audit;
+        window.__acConfig = config;
+        window.__acStop = stop;
+        window.__acStart = start;
+        window.__acForget = forgetAll;
+        window.__acSearch = searchApi;
+        window.__acAnnounce = announce;
+        window.__acDebug = DBGAPI;
+        window.__dshAccordion = HOST;
+      } catch (err) {
+        log('warn', 'global install failed', err);
+      }
+    }
+
+

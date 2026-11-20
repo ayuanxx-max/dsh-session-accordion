@@ -561,15 +561,23 @@ var checks = {
     helpers.replaceSession(['a1'], 'x ');
     helpers.bareTurn('a2', '2026-11-04 10:00');
     helpers.bareTurn('a3', '09:41');
+    helpers.bareTurn('a5', '11-04 10:00');
     helpers.addTurn('a4', '压轴', '2026-11-04 11:00');
     return wait(220).then(function () {
-      var gs = groups(), full = null, bare = null;
+      var gs = groups(), full = null, bare = null, mmdd = null, sum = null;
       for (var i = 0; i < gs.length; i++) {
         var u = userOf(gs[i]);
         if (gs[i].id === 'a2') full = u.getAttribute('data-ac-time');
         if (gs[i].id === 'a3') bare = u.getAttribute('data-ac-time');
+        if (gs[i].id === 'a5') { mmdd = u.getAttribute('data-ac-time'); sum = u.getAttribute('data-ac-text'); }
       }
-      return { ok: full === '2026-11-04 10:00' && bare === '09:41', detail: { full: full, bare: bare } };
+      var yr = new Date().getFullYear();
+      var mmddOk = mmdd === yr + '-11-04 10:00' || mmdd === (yr - 1) + '-11-04 10:00';
+      var sumOk = sum !== null && sum.indexOf('10:00') < 0 && sum.indexOf('11-04') < 0;
+      return {
+        ok: full === '2026-11-04 10:00' && bare === '09:41' && mmddOk && sumOk,
+        detail: { full: full, bare: bare, mmdd: mmdd, summary: sum }
+      };
     });
   },
   keyboardToggle: function () {

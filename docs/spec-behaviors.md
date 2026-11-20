@@ -31,7 +31,7 @@
 
 ## 3. 时间
 
-`data-ac-time` 只可能是三种形态：`MM-DD HH:mm`（10 字符，主路径）、`HH:mm`（5 字符，原生文本只有时分）、`normalizeClock` 兜底截断串（>24 字符取前 24 + `…`）。空串 = 取不到 → 不写该属性，CSS 用 `:not([data-ac-time])` 让时间胶囊消失并把摘要左移。
+`data-ac-time` 只可能是三种形态：`YYYY-MM-DD HH:mm`（16 字符，主路径；月日来自真实时钟文本时按当前年补齐，跨年靠「未来日期退一年」推断）、`HH:mm`（5 字符，原生文本只有时分）、`normalizeClock` 兜底截断串（>24 字符取前 24 + `…`）。空串 = 取不到 → 不写该属性，CSS 用 `:not([data-ac-time])` 让时间胶囊消失并把摘要左移。
 
 - `pad2(v)`：`v < 10` 补 `'0'`。`timeZoneOf()`：读 `window.__dshAccordion.timeZone`（必须非空字符串才生效）。
 - `fmtTime(value)`：`undefined`/`null` → `''`；`Date` → `getTime()`；`number` → **`value < 1e11` 视为秒（×1000），否则毫秒**（即“old ms”兜底：≈1973-03 之前的数字按秒解释）；其它 → `new Date(String(value)).getTime()`；`!isFinite(ms)` 或 `isNaN` → `''`。
@@ -39,7 +39,7 @@
 - `fmtTime` 本地分支：`pad2(month+1) + '-' + pad2(date) + ' ' + pad2(hours) + ':' + pad2(minutes)`。
 - **一轮的时间戳怎么来**（`stampOf(user, bubble)`，两参均来自 `pick()`）：① `clock = clockText(user)`——在**提问行**内找第一个非空 `trim()` 文本的 `[class*="_timeStart"],[class*="_timeEnd"]`；② `stampCache.get(user)` 命中且 `cached.clock === clock` 直接返回（避免每帧沿 fiber 回溯）；③ `fromFiber = fmtTime(fiberTime(bubble !== null ? bubble : user))`——**优先用气泡节点**摸 fiber；④ `stamp = fromFiber || normalizeClock(clock)`，写缓存 `{clock, stamp}` 后返回。
 - `fiberTime(el)`：在 `Object.keys(el)` 里找以 `__reactFiber$` 或 `__reactInternalInstance$` 开头的键作起点，沿 `.return` 向上最多 **40** 层；每层读 `memoizedProps`：`props.node.data.time !== undefined` → 返回之；否则 `typeof props.time === 'number'` → 返回之。找不到返回 `undefined`。
-- `normalizeClock(text)`：`/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2})[:：](\d{2})/` → `MM-DD HH:mm`（月/日/时补零）；否则 `/^(\d{1,2})[:：](\d{2})/` → `HH:mm`（**不编造日期**）；否则 `length > 24 ? slice(0,24) + '…' : value`。
+- `normalizeClock(text)`：`/^(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2})[:：](\d{2})/` → 原样保留完整年月日；`/(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/` → 补当前年（用 `new Date(2024, mm-1, dd)` 往返校验月日真实存在，非法则原样截断返回；该月日晚于今天则退一年）；`/^(\d{1,2})[:：](\d{2})/` → `HH:mm`（只有时分，不编造日期）；否则 `length > 24 ? slice(0,24) + '…' : value`。
 - 时间只用于显示与日期分组，**不参与排序**；顺序永远以 DOM 顺序为准。
 
 ## 4. 摘要提取 `summaryOf(bubble, fallback)`
@@ -136,8 +136,8 @@
 
 ## 9. 日期头（day headers）
 
-- 分组键 `dayKeyOf(stamp)`：`/^(\d{2})-(\d{2}) /.exec(stamp || '')` → `'MM-DD'`；不匹配（含空串、纯 `HH:mm`）→ `'u'`。
-- 标签 `dayLabel(key)`：`'u'` → `t('earlier')`；等于今天的 `MM-DD` → `t('today')`；等于昨天（`Date.now() - 86400000`）→ `t('yesterday')`；否则原样 `MM-DD`。
+- 分组键 `dayKeyOf(stamp)`：`/^\d{4}-\d{2}-\d{2}[ ]/` → `'YYYY-MM-DD'`；不匹配（含空串、纯 `HH:mm`、无年旧值）→ `'u'`。
+- 标签 `dayLabel(key)`：`'u'` → `t('earlier')`；取 `key.slice(5)`（`MM-DD`）与今天比较 → `t('today')`；与昨天（`Date.now() - 86400000`）比较 → `t('yesterday')`；否则显示 `MM-DD`。
 - 节点 `div.dsh-ac-day`，`data-ac-day="<key>"`，`textContent` = 标签；**插入到该天第一轮的 `user` 行之前**，且要求 `before.parentNode === flow && node.nextSibling !== before`（否则 `insertBefore` 抛 `NotFoundError` 会让整趟中断 → 半边折叠 + 视口跳动）。
 - 幂等：先按 key 沿用已存在的 `[data-ac-day]`（`used` 数组防重复占用），缺的才新建；文字不同才改 `textContent`。
 - 可见性：从该头数到下一个 `[data-ac-day]` 之前的元素子节点，跳过 `data-ac-filtered="1"` 的；`visible === 0` → `node.style.display = 'none'`，否则清空。

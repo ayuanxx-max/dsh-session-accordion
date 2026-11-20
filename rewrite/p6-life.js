@@ -201,7 +201,78 @@
       startBodyObserver();
       safeRender(true);
       idleTick();
+      if (S.cfg.diag === true) { try { S.diagTimer = setTimeout(diagOnce, 1600); } catch (err) { S.diagTimer = 0; } }
       return true;
+    }
+
+    /** 一次性诊断：把真实页面的关键几何/选择器打一行到 console.error（会进 host 日志）。 */
+    function diagOnce() {
+      try {
+        const flow = S.flow || findFlow();
+        const users = flow === null ? [] : flow.querySelectorAll('[' + ATTR.user + '="1"]');
+        const row = users.length > 0 ? users[users.length - 1] : null;
+        const bubbles = document.querySelectorAll('[class*="_bubble"]');
+        const find = document.getElementById('dsh-ac-find');
+        const out = {
+          build: 'diag-20261120-08',
+          cfg: S.cfg,
+          turns: document.querySelectorAll('[data-chat-turn]').length,
+          userRows: users.length,
+          line1: document.querySelectorAll('[data-ac-line="1"]').length,
+          pinable: document.querySelectorAll('[data-ac-pinable="1"]').length,
+          pinned: document.querySelectorAll('[data-ac-pinned="1"]').length,
+          bubbles: bubbles.length,
+          kinds: (function () {
+            const k = {};
+            const all = document.querySelectorAll('[data-chat-flow-kind]');
+            for (let i = 0; i < all.length && i < 500; i += 1) {
+              const v = all[i].getAttribute('data-chat-flow-kind');
+              k[v] = (k[v] || 0) + 1;
+            }
+            return k;
+          })(),
+          row: null,
+          bubble: null,
+          find: null,
+          vars: {}
+        };
+        if (row !== null) {
+          const cs = getComputedStyle(row);
+          const be = getComputedStyle(row, '::before');
+          const af = getComputedStyle(row, '::after');
+          let timeEl = null;
+          try { timeEl = row.querySelector(TIME_SEL); } catch (err) { timeEl = null; }
+          out.row = {
+            line: row.getAttribute(ATTR.line),
+            time: row.getAttribute(ATTR.time),
+            timeText: timeEl === null ? null : String(timeEl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+            stamp: stampOf(row, bubbleOf(row)),
+            cls: String(row.className || '').slice(0, 50),
+            bg: String(cs.backgroundImage || '').slice(0, 24),
+            before: String(be.content || '').slice(0, 26),
+            beforeW: be.width,
+            afterLeft: af.left,
+            h: Math.round(row.getBoundingClientRect().height)
+          };
+          const b = bubbleOf(row);
+          if (b !== null) {
+            const bcs = getComputedStyle(b);
+            out.bubble = { cls: String(b.className || '').slice(0, 46), bg: String(bcs.backgroundImage || '').slice(0, 24), padL: bcs.paddingLeft };
+          }
+        }
+        if (find !== null) {
+          const r = find.getBoundingClientRect();
+          const fs = getComputedStyle(find);
+          out.find = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), pos: fs.position };
+        }
+        const de = document.documentElement.style;
+        ['--ac-find-left', '--ac-find-top', '--ac-q-left', '--ac-q-top'].forEach(function (n) {
+          out.vars[n] = de.getPropertyValue(n);
+        });
+        console.error('[ac-diag] ' + JSON.stringify(out));
+      } catch (err) {
+        try { console.error('[ac-diag] fail ' + (err && err.message)); } catch (e2) { /* 忽略 */ }
+      }
     }
 
     function stop() {
@@ -219,6 +290,7 @@
       if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      if (S.diagTimer) { clearTimeout(S.diagTimer); S.diagTimer = 0; }
       hidePreview();
       offAll();
       restoreDom();

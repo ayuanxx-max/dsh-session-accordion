@@ -276,41 +276,13 @@
       return (stamp === '' ? '' : stamp + ' · ') + summary.slice(0, 60);
     }
 
-    /* ---- 图钉：只写属性，绝不插节点（虚拟列表会回收行元素） ---------- */
+    /* ---- 图钉：只写属性，绝不插节点（虚拟列表会回收行元素） ----------
+       位置、颜色、实心/空心全部由 CSS 背景图决定（p2-style.js）：
+       这里不做任何文字测量，也不写行内样式变量，避免整页布局抖动。 */
     function clearPin(el) {
       dropAttr(el, ATTR.pinable);
       dropAttr(el, ATTR.pinned);
       dropAttr(el, ATTR.pinlabel);
-      dropVar(el, '--ac-pin-x');
-      dropVar(el, '--ac-text-x');
-    }
-
-    /* 钉子按时间标签的真实宽度定位：紧贴时间之后、正文之前 */
-    const MEAS = { ctx: null, font: '' };
-    function styleVar(el, name, val) {
-      try { el.style.setProperty(name, val); } catch (err) { /* ignore */ }
-    }
-    function dropVar(el, name) {
-      try { if (el && el.style && el.style.removeProperty) el.style.removeProperty(name); } catch (err) { /* ignore */ }
-    }
-    function textWidth(el, text) {
-      try {
-        if (MEAS.ctx === null) MEAS.ctx = document.createElement('canvas').getContext('2d');
-        if (MEAS.ctx !== null) {
-          const cs = getComputedStyle(el, '::before');
-          const font = cs && cs.font ? cs.font : getComputedStyle(el).font;
-          if (font !== MEAS.font) { MEAS.ctx.font = font; MEAS.font = font; }
-          return MEAS.ctx.measureText(text).width;
-        }
-      } catch (err) { /* ignore */ }
-      return text.length * 7;
-    }
-    /* 图钉是背景图，槽位写死在 CSS 里：有时间戳 100px、无时间戳 12px。
-       这里只把槽位值挂成变量，供命中测试与调试读取，不做任何文字测量。 */
-    function placePin(user) {
-      const stamped = (user.getAttribute(ATTR.time) || '') !== '';
-      styleVar(user, '--ac-pin-x', stamped ? '132px' : '12px');
-      styleVar(user, '--ac-text-x', stamped ? '156px' : '36px');
     }
 
     function paintPins(flow, gs) {
@@ -327,7 +299,6 @@
           setAttr(user, ATTR.pinable, '1');
           if (on) setAttr(user, ATTR.pinned, '1'); else dropAttr(user, ATTR.pinned);
           setAttr(user, ATTR.pinlabel, on ? t('unpin') : t('pin'));
-          placePin(user);
         }
       }
       let stale = null;
@@ -347,12 +318,13 @@
     function dayLabel(key) {
       if (key === 'u') return t('earlier');
       const now = new Date();
+      const mmdd = key.length >= 10 ? key.slice(5) : key;
       const today = pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
       const prev = new Date(now.getTime() - 86400000);
       const yest = pad2(prev.getMonth() + 1) + '-' + pad2(prev.getDate());
-      if (key === today) return t('today');
-      if (key === yest) return t('yesterday');
-      return key;
+      if (mmdd === today) return t('today');
+      if (mmdd === yest) return t('yesterday');
+      return mmdd;
     }
 
     function daySignature(gs) {

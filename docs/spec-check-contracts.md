@@ -78,7 +78,7 @@
 
 ### 12. stampFromNativeClock · L549–563
 - setup：`replaceSession(['a1'])`；`bareTurn('a2','2026-11-04 10:00')`；`bareTurn('a3','09:41')`；`addTurn('a4')`；wait **220**。
-- pass：`a2` 行 `data-ac-time === '11-04 10:00'` 且 `a3` 行 `=== '09:41'`（不补年份、不补日期）。
+- pass：`a2` 行 `data-ac-time === '2026-11-04 10:00'`；`a3` 行 `=== '09:41'`（只有时分，不补日期）；`a5` 行（原生文本 `11-04 10:00`）补当前年（比今天靠后则退一年），且 `a5` 的 `data-ac-text` 不含 `10:00`/`11-04`（时间已从摘要剥离）。
 
 ### 13. keyboardToggle · L564–575
 - setup：`replaceSession(['k1','k2'])`；wait **200**；读 `role`/`tabindex`；对该行派发 `keydown Enter`（bubbles）；wait **120**。
@@ -324,7 +324,7 @@
 | `data-chat-flow-kind="turn-process"` | 过程节点的唯一标记；折叠 = 该节点带 `data-ac-hidden="1"` | `procOf` |
 | `data-ac-hidden="1"` | 过程节点隐藏；**只有精确 `"1"` 算隐藏**，缺失/null 都算可见 | `isHidden` |
 | `data-ac-line="1"` | 该轮已折成一行（写在**消息行**上）；展开行必须**没有**此属性 | 21 处 |
-| `data-ac-time` | 折叠行必备、非空；`2026-11-04 10:00` → `11-04 10:00`，`09:41` 原样 | `lineContract`, `stampFromNativeClock`, `pinOf` |
+| `data-ac-time` | 折叠行必备、非空；`2026-11-04 10:00` 原样，`11-04 10:00` 补当前年，`09:41` 原样 | `lineContract`, `stampFromNativeClock`, `pinOf` |
 | `data-ac-text` | 折叠行必备、非空；等长文本改动后必须等于最新文本（`'xyz'`） | `lineContract`, `sameLengthSummary` |
 | `data-ac-user` | 停用后必须消失；`stopRestores` 之外不校验值 | `stopRestores` |
 | `data-ac-pinned="1"` | 已钉住；`'1'` 才算 | `pinOf`, `pinToggle`, `memoryRestore` |
@@ -364,7 +364,7 @@
 | `__acStop()` / `__acStart()` | 停止后 DOM/样式/图钉/搜索/定位变量全清，重启恢复折叠 |
 | `__acSearch(bool)` | 开关搜索；返回对象含 `query`；关闭后 `data-ac-filtered` 全部移除 |
 | `__acForget()` | 清身份/展开记忆（被 `seed`/`replaceSession` 调用），但不得清掉持久化的钉住记忆（见 §1.36） |
-| `__acDebug` | 函数，且 `__acDebug.apply(bool)` 同步跑一趟；`.stats = {passes, skipped, writes}`；`.fmtTime(ms) → 'MM-DD HH:MM'` |
+| `__acDebug` | 函数，且 `__acDebug.apply(bool)` 同步跑一趟；`.stats = {passes, skipped, writes}`；`.fmtTime(ms) → 'YYYY-MM-DD HH:MM'` |
 | `__acWithdrawGuard` | `{active:true, installed:['system-message','request-prompt',...], hits}` |
 | `__acErrors` | 必须为空数组（插件装载不得抛） |
 | `__acWarns` | 只进 detail，不断言（允许 warn） |

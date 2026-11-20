@@ -28,7 +28,7 @@
 
 ### 本次更新功能清单（中文）
 
-1. **折叠粒度**：每一轮对话压成一行（时间胶囊 `MM-DD HH:mm` + 提问摘要），只保留最新一轮展开。
+1. **折叠粒度**：每一轮对话压成一行（时间胶囊 `YYYY-MM-DD HH:mm` + 提问摘要），只保留最新一轮展开。
 2. **点开即用**：点折叠行展开该轮（其他自动折回），再点收回；新轮次到达或切换会话，回到「只有最新一轮展开」。
 3. **📌 钉住**：钉住的那一轮永远不折；钉住/展开状态按会话记忆，重新打开该会话自动恢复。
 4. **🔍 搜索常驻按钮**：**默认不打开**，点图标才开；按钮悬在发送箭头正上方，搜索框开在它**左侧**，不遮发送区。
@@ -43,7 +43,7 @@
 
 ### What's new in 3.0 (English)
 
-1. **One line per turn**: every turn folds into a single row (time pill `MM-DD HH:mm` + question summary);
+1. **One line per turn**: every turn folds into a single row (time pill `YYYY-MM-DD HH:mm` + question summary);
    only the newest turn stays expanded.
 2. **Click to open**: clicking a folded row expands it (the previously open one folds back); clicking again
    folds it. A new turn or a session switch resets to "only the newest turn expanded".
@@ -93,7 +93,7 @@ Fold every interaction in a DSH Web chat into a single line and keep only the la
 
 一个 DSH（DeepSeek Harness）客户端插件。它不修改 `app.asar`、不碰核心 UI 源码，只在渲染层做三件事：
 
-1. 每个历史交互整轮收起，折叠成**固定一行**：左侧时间胶囊 `MM-DD HH:mm` + 单行提问摘要（超出省略）。
+1. 每个历史交互整轮收起，折叠成**固定一行**：左侧时间胶囊 `YYYY-MM-DD HH:mm` + 单行提问摘要（超出省略）。
 2. 只保留**最近一次交互**展开；打开任何会话、切换工作区/会话、产生新交互，都会把展开态重置到最近一条（之前手动展开的也会被收起）。
 3. 点折叠行 → 该轮展开，同时把其它已展开的轮收起；再点提问 → 收回去。
 
@@ -349,7 +349,7 @@ MIT，见 [LICENSE](LICENSE)。
 
 A client plugin for DSH (DeepSeek Harness). It never edits `app.asar` or any core UI source; it only layers three behaviours on top of the rendered transcript:
 
-1. Every finished interaction collapses into **one fixed line**: a time pill (`MM-DD HH:mm`) plus a single-line summary of your question, ellipsized when long.
+1. Every finished interaction collapses into **one fixed line**: a time pill (`YYYY-MM-DD HH:mm`) plus a single-line summary of your question, ellipsized when long.
 2. Only the **latest interaction** stays open; opening any session, switching workspace/session, or starting a new turn resets the open state to the newest turn (manual expansions are folded too).
 3. Clicking a collapsed row expands that turn and folds any other open turn; clicking the question again folds it back.
 

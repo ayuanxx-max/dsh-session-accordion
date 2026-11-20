@@ -59,7 +59,19 @@
       let m = /(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
       if (m !== null) return m[1] + '-' + pad2(Number(m[2])) + '-' + pad2(Number(m[3])) + ' ' + pad2(Number(m[4])) + ':' + m[5];
       m = /(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
-      if (m !== null) return pad2(Number(m[1])) + '-' + pad2(Number(m[2])) + ' ' + pad2(Number(m[3])) + ':' + m[4];
+      if (m !== null) {
+        /* 真实 DOM 的时钟文本常常只有「MM-DD HH:mm」，没有年：补上当前年，
+           若这天的月日还没到（比今天靠后）就退一年，避免跨年显示成未来日期。 */
+        const now = new Date();
+        const mm = Number(m[1]);
+        const dd = Number(m[2]);
+        /* 月日必须真实存在：2024 是闰年，能验 02-29 也能挡 02-30 / 13-45。 */
+        const probe = new Date(2024, mm - 1, dd);
+        if (probe.getMonth() !== mm - 1 || probe.getDate() !== dd) return v.length > T.clockMax ? v.slice(0, T.clockMax) + '…' : v;
+        let yr = now.getFullYear();
+        if (mm > now.getMonth() + 1 || (mm === now.getMonth() + 1 && dd > now.getDate())) yr -= 1;
+        return yr + '-' + pad2(mm) + '-' + pad2(dd) + ' ' + pad2(Number(m[3])) + ':' + m[4];
+      }
       m = /\b(\d{1,2}):(\d{2})\b/.exec(v);
       if (m !== null) return pad2(Number(m[1])) + ':' + m[2];
       return v.length > T.clockMax ? v.slice(0, T.clockMax) + '…' : v;
@@ -115,18 +127,33 @@
       return out;
     }
 
+    /** 把时间片段从摘要里剥掉：原文形态（MM-DD HH:mm）与补年后的形态都要试，
+        最后再用正则兜底，避免「补了年就剥不掉」把时间留在摘要里。 */
+    function stripClock(text, row) {
+      let out = text;
+      const forms = [];
+      let el = null;
+      try { el = row && row.querySelector ? row.querySelector(TIME_SEL) : null; } catch (err) { el = null; }
+      if (el !== null) {
+        const raw = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (raw) forms.push(raw);
+      }
+      const norm = el === null ? '' : clockText(row);
+      if (norm) forms.push(norm);
+      for (let i = 0; i < forms.length; i += 1) {
+        const k = out.indexOf(forms[i]);
+        if (k >= 0) return out.slice(0, k) + out.slice(k + forms[i].length);
+      }
+      return out.replace(/^\s*(\d{4}-)?\d{1,2}-\d{1,2}[ T]\d{1,2}:\d{2}\s*/, '').replace(/^\s*\d{1,2}:\d{2}\s*/, '');
+    }
+
     /** 提问摘要：气泡文本（去掉时间片段），压空白、截断；等长变更也刷新。 */
     function summaryOf(row, bubble) {
       const box = bubble === null ? row : bubble;
       const src = box.textContent || '';
       const hit = S.text.get(box);
       if (hit !== undefined && hit.src === src) return hit.out;
-      let out = src;
-      const clock = row.querySelector === undefined ? null : clockText(row);
-      if (clock) {
-        const i = out.indexOf(clock);
-        if (i >= 0) out = out.slice(0, i) + out.slice(i + clock.length);
-      }
+      let out = stripClock(src, row);
       out = out.replace(/\s+/g, ' ').trim();
       if (out === '') {
         const alt = (row.textContent || '').replace(/\s+/g, ' ').trim();

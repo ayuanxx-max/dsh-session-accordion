@@ -460,7 +460,19 @@ window.__ModuleLoader__.load({
       let m = /(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
       if (m !== null) return m[1] + '-' + pad2(Number(m[2])) + '-' + pad2(Number(m[3])) + ' ' + pad2(Number(m[4])) + ':' + m[5];
       m = /(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
-      if (m !== null) return pad2(Number(m[1])) + '-' + pad2(Number(m[2])) + ' ' + pad2(Number(m[3])) + ':' + m[4];
+      if (m !== null) {
+        /* 真实 DOM 的时钟文本常常只有「MM-DD HH:mm」，没有年：补上当前年，
+           若这天的月日还没到（比今天靠后）就退一年，避免跨年显示成未来日期。 */
+        const now = new Date();
+        const mm = Number(m[1]);
+        const dd = Number(m[2]);
+        /* 月日必须真实存在：2024 是闰年，能验 02-29 也能挡 02-30 / 13-45。 */
+        const probe = new Date(2024, mm - 1, dd);
+        if (probe.getMonth() !== mm - 1 || probe.getDate() !== dd) return v.length > T.clockMax ? v.slice(0, T.clockMax) + '…' : v;
+        let yr = now.getFullYear();
+        if (mm > now.getMonth() + 1 || (mm === now.getMonth() + 1 && dd > now.getDate())) yr -= 1;
+        return yr + '-' + pad2(mm) + '-' + pad2(dd) + ' ' + pad2(Number(m[3])) + ':' + m[4];
+      }
       m = /\b(\d{1,2}):(\d{2})\b/.exec(v);
       if (m !== null) return pad2(Number(m[1])) + ':' + m[2];
       return v.length > T.clockMax ? v.slice(0, T.clockMax) + '…' : v;
@@ -516,18 +528,33 @@ window.__ModuleLoader__.load({
       return out;
     }
 
+    /** 把时间片段从摘要里剥掉：原文形态（MM-DD HH:mm）与补年后的形态都要试，
+        最后再用正则兜底，避免「补了年就剥不掉」把时间留在摘要里。 */
+    function stripClock(text, row) {
+      let out = text;
+      const forms = [];
+      let el = null;
+      try { el = row && row.querySelector ? row.querySelector(TIME_SEL) : null; } catch (err) { el = null; }
+      if (el !== null) {
+        const raw = String(el.textContent || '').replace(/\s+/g, ' ').trim();
+        if (raw) forms.push(raw);
+      }
+      const norm = el === null ? '' : clockText(row);
+      if (norm) forms.push(norm);
+      for (let i = 0; i < forms.length; i += 1) {
+        const k = out.indexOf(forms[i]);
+        if (k >= 0) return out.slice(0, k) + out.slice(k + forms[i].length);
+      }
+      return out.replace(/^\s*(\d{4}-)?\d{1,2}-\d{1,2}[ T]\d{1,2}:\d{2}\s*/, '').replace(/^\s*\d{1,2}:\d{2}\s*/, '');
+    }
+
     /** 提问摘要：气泡文本（去掉时间片段），压空白、截断；等长变更也刷新。 */
     function summaryOf(row, bubble) {
       const box = bubble === null ? row : bubble;
       const src = box.textContent || '';
       const hit = S.text.get(box);
       if (hit !== undefined && hit.src === src) return hit.out;
-      let out = src;
-      const clock = row.querySelector === undefined ? null : clockText(row);
-      if (clock) {
-        const i = out.indexOf(clock);
-        if (i >= 0) out = out.slice(0, i) + out.slice(i + clock.length);
-      }
+      let out = stripClock(src, row);
       out = out.replace(/\s+/g, ' ').trim();
       if (out === '') {
         const alt = (row.textContent || '').replace(/\s+/g, ' ').trim();
@@ -1055,41 +1082,13 @@ window.__ModuleLoader__.load({
       return (stamp === '' ? '' : stamp + ' · ') + summary.slice(0, 60);
     }
 
-    /* ---- 图钉：只写属性，绝不插节点（虚拟列表会回收行元素） ---------- */
+    /* ---- 图钉：只写属性，绝不插节点（虚拟列表会回收行元素） ----------
+       位置、颜色、实心/空心全部由 CSS 背景图决定（p2-style.js）：
+       这里不做任何文字测量，也不写行内样式变量，避免整页布局抖动。 */
     function clearPin(el) {
       dropAttr(el, ATTR.pinable);
       dropAttr(el, ATTR.pinned);
       dropAttr(el, ATTR.pinlabel);
-      dropVar(el, '--ac-pin-x');
-      dropVar(el, '--ac-text-x');
-    }
-
-    /* 钉子按时间标签的真实宽度定位：紧贴时间之后、正文之前 */
-    const MEAS = { ctx: null, font: '' };
-    function styleVar(el, name, val) {
-      try { el.style.setProperty(name, val); } catch (err) { /* ignore */ }
-    }
-    function dropVar(el, name) {
-      try { if (el && el.style && el.style.removeProperty) el.style.removeProperty(name); } catch (err) { /* ignore */ }
-    }
-    function textWidth(el, text) {
-      try {
-        if (MEAS.ctx === null) MEAS.ctx = document.createElement('canvas').getContext('2d');
-        if (MEAS.ctx !== null) {
-          const cs = getComputedStyle(el, '::before');
-          const font = cs && cs.font ? cs.font : getComputedStyle(el).font;
-          if (font !== MEAS.font) { MEAS.ctx.font = font; MEAS.font = font; }
-          return MEAS.ctx.measureText(text).width;
-        }
-      } catch (err) { /* ignore */ }
-      return text.length * 7;
-    }
-    /* 图钉是背景图，槽位写死在 CSS 里：有时间戳 100px、无时间戳 12px。
-       这里只把槽位值挂成变量，供命中测试与调试读取，不做任何文字测量。 */
-    function placePin(user) {
-      const stamped = (user.getAttribute(ATTR.time) || '') !== '';
-      styleVar(user, '--ac-pin-x', stamped ? '132px' : '12px');
-      styleVar(user, '--ac-text-x', stamped ? '156px' : '36px');
     }
 
     function paintPins(flow, gs) {
@@ -1106,7 +1105,6 @@ window.__ModuleLoader__.load({
           setAttr(user, ATTR.pinable, '1');
           if (on) setAttr(user, ATTR.pinned, '1'); else dropAttr(user, ATTR.pinned);
           setAttr(user, ATTR.pinlabel, on ? t('unpin') : t('pin'));
-          placePin(user);
         }
       }
       let stale = null;
@@ -1126,12 +1124,13 @@ window.__ModuleLoader__.load({
     function dayLabel(key) {
       if (key === 'u') return t('earlier');
       const now = new Date();
+      const mmdd = key.length >= 10 ? key.slice(5) : key;
       const today = pad2(now.getMonth() + 1) + '-' + pad2(now.getDate());
       const prev = new Date(now.getTime() - 86400000);
       const yest = pad2(prev.getMonth() + 1) + '-' + pad2(prev.getDate());
-      if (key === today) return t('today');
-      if (key === yest) return t('yesterday');
-      return key;
+      if (mmdd === today) return t('today');
+      if (mmdd === yest) return t('yesterday');
+      return mmdd;
     }
 
     function daySignature(gs) {
@@ -2037,7 +2036,78 @@ window.__ModuleLoader__.load({
       startBodyObserver();
       safeRender(true);
       idleTick();
+      if (S.cfg.diag === true) { try { S.diagTimer = setTimeout(diagOnce, 1600); } catch (err) { S.diagTimer = 0; } }
       return true;
+    }
+
+    /** 一次性诊断：把真实页面的关键几何/选择器打一行到 console.error（会进 host 日志）。 */
+    function diagOnce() {
+      try {
+        const flow = S.flow || findFlow();
+        const users = flow === null ? [] : flow.querySelectorAll('[' + ATTR.user + '="1"]');
+        const row = users.length > 0 ? users[users.length - 1] : null;
+        const bubbles = document.querySelectorAll('[class*="_bubble"]');
+        const find = document.getElementById('dsh-ac-find');
+        const out = {
+          build: 'diag-20261120-08',
+          cfg: S.cfg,
+          turns: document.querySelectorAll('[data-chat-turn]').length,
+          userRows: users.length,
+          line1: document.querySelectorAll('[data-ac-line="1"]').length,
+          pinable: document.querySelectorAll('[data-ac-pinable="1"]').length,
+          pinned: document.querySelectorAll('[data-ac-pinned="1"]').length,
+          bubbles: bubbles.length,
+          kinds: (function () {
+            const k = {};
+            const all = document.querySelectorAll('[data-chat-flow-kind]');
+            for (let i = 0; i < all.length && i < 500; i += 1) {
+              const v = all[i].getAttribute('data-chat-flow-kind');
+              k[v] = (k[v] || 0) + 1;
+            }
+            return k;
+          })(),
+          row: null,
+          bubble: null,
+          find: null,
+          vars: {}
+        };
+        if (row !== null) {
+          const cs = getComputedStyle(row);
+          const be = getComputedStyle(row, '::before');
+          const af = getComputedStyle(row, '::after');
+          let timeEl = null;
+          try { timeEl = row.querySelector(TIME_SEL); } catch (err) { timeEl = null; }
+          out.row = {
+            line: row.getAttribute(ATTR.line),
+            time: row.getAttribute(ATTR.time),
+            timeText: timeEl === null ? null : String(timeEl.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 40),
+            stamp: stampOf(row, bubbleOf(row)),
+            cls: String(row.className || '').slice(0, 50),
+            bg: String(cs.backgroundImage || '').slice(0, 24),
+            before: String(be.content || '').slice(0, 26),
+            beforeW: be.width,
+            afterLeft: af.left,
+            h: Math.round(row.getBoundingClientRect().height)
+          };
+          const b = bubbleOf(row);
+          if (b !== null) {
+            const bcs = getComputedStyle(b);
+            out.bubble = { cls: String(b.className || '').slice(0, 46), bg: String(bcs.backgroundImage || '').slice(0, 24), padL: bcs.paddingLeft };
+          }
+        }
+        if (find !== null) {
+          const r = find.getBoundingClientRect();
+          const fs = getComputedStyle(find);
+          out.find = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), pos: fs.position };
+        }
+        const de = document.documentElement.style;
+        ['--ac-find-left', '--ac-find-top', '--ac-q-left', '--ac-q-top'].forEach(function (n) {
+          out.vars[n] = de.getPropertyValue(n);
+        });
+        console.error('[ac-diag] ' + JSON.stringify(out));
+      } catch (err) {
+        try { console.error('[ac-diag] fail ' + (err && err.message)); } catch (e2) { /* 忽略 */ }
+      }
     }
 
     function stop() {
@@ -2055,6 +2125,7 @@ window.__ModuleLoader__.load({
       if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      if (S.diagTimer) { clearTimeout(S.diagTimer); S.diagTimer = 0; }
       hidePreview();
       offAll();
       restoreDom();

@@ -12,6 +12,7 @@
     { "name": "pin-one-per-turn", "js": "window.__check.pinOnePerTurn()" },
     { "name": "pin-row-centered", "js": "window.__check.pinRowCentered()" },
     { "name": "motion-hold", "js": "window.__check.motionHold()" },
+    { "name": "prepend-hold", "js": "window.__check.prependHold()" },
     { "name": "older-no-jump", "js": "window.__check.olderNoJump()" }
   ]
 }

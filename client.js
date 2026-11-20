@@ -34,6 +34,8 @@ window.__ModuleLoader__.load({
     const TIME_ATTR = 'data-ac-time';
     const FRESH_ATTR = 'data-ac-fresh';
     const PIN_ATTR = 'data-ac-pinned';
+    const PINABLE_ATTR = 'data-ac-pinable';
+    const PIN_LABEL_ATTR = 'data-ac-pinlabel';
     const PINBOX_ATTR = 'data-ac-pinbox';
     const DAY_ATTR = 'data-ac-day';
     const FILTER_ATTR = 'data-ac-filtered';
@@ -251,7 +253,6 @@ window.__ModuleLoader__.load({
         '  font-size:.92em;line-height:1.5em;white-space:nowrap;overflow:hidden;',
         '  text-overflow:ellipsis;color:var(--dsw-alias-label-secondary,#c9c9c9)}',
         '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + '])::after{left:calc(12px + 22px + 1ch)}',
-        '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + '])>.dsh-ac-pinwrap{left:12px}',
 
         '[' + LINE_ATTR + '="1"]:hover{background-color:rgba(127,127,127,.10)}',
         '[' + LINE_ATTR + '="1"]:hover::after{color:var(--dsw-alias-label-primary,#fff)}',
@@ -279,12 +280,14 @@ window.__ModuleLoader__.load({
         '.dsh-ac-find:hover,.dsh-ac-find[aria-pressed="true"]{opacity:1}',
         '[' + HIT_ATTR + '="1"]{box-shadow:inset 0 0 0 1px rgba(255,196,0,.55)}',
         '[data-ac-user="1"]{position:relative}',
-        '.dsh-ac-pin{position:static;width:22px;height:22px;margin:0;padding:0;border:0;',
-        '  display:inline-flex;align-items:center;justify-content:center;pointer-events:auto;',
-        '  font-size:13px;line-height:1;cursor:pointer;opacity:.45;background:transparent;color:inherit;',
-        '  border-radius:6px;transition:opacity .12s ease,background-color .12s ease}',
-        '.dsh-ac-pin:hover,.dsh-ac-pin:focus-visible{opacity:1;background:rgba(127,127,127,.18);outline:none}',
-        '.dsh-ac-pin[data-ac-on="1"]{opacity:1}',
+        /* 📌 是“画”的，不是节点：一条行内背景 + 一个属性，DOM 里零节点。
+           真机应用是虚拟列表（行元素会被回收拿去显示别的轮次），插进去的按钮会变成残影，
+           一圈两个 📌 就是这么来的；属性画法没有残影可言，一行最多一个图钉。 */
+        '[' + LINE_ATTR + '="1"]{background-repeat:no-repeat;background-position:100px center;background-size:22px 22px}',
+        '[' + LINE_ATTR + '="1"]:not([' + TIME_ATTR + ']){background-position:12px center}',
+        '[' + LINE_ATTR + '="1"][' + PINABLE_ATTR + '="1"]:not([' + PIN_ATTR + '="1"]){background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%239aa0a6%22%20fill-opacity%3D%220.62%22%20d%3D%22M12%202.2a5.2%205.2%200%200%201%205.2%205.2c0%201.9-.9%203.2-2%204.2-.4.4-.6.8-.6%201.4v1.1a1%201%200%200%201-1%201h-1.2l.8%206.6a.72.72%200%200%201-1.44.16L10.5%2015.1H9.4a1%201%200%200%201-1-1V13c0-.6-.2-1-.6-1.4-1.1-1-2-2.3-2-4.2A5.2%205.2%200%200%201%2012%202.2z%22%2F%3E%3C%2Fsvg%3E")}',
+        '[' + LINE_ATTR + '="1"][' + PIN_ATTR + '="1"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23f2b705%22%20d%3D%22M12%202.2a5.2%205.2%200%200%201%205.2%205.2c0%201.9-.9%203.2-2%204.2-.4.4-.6.8-.6%201.4v1.1a1%201%200%200%201-1%201h-1.2l.8%206.6a.72.72%200%200%201-1.44.16L10.5%2015.1H9.4a1%201%200%200%201-1-1V13c0-.6-.2-1-.6-1.4-1.1-1-2-2.3-2-4.2A5.2%205.2%200%200%201%2012%202.2z%22%2F%3E%3C%2Fsvg%3E")}',
+        '[' + PIN_ATTR + '="1"]:not([' + LINE_ATTR + '="1"]) [class*="_bubble"]{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20fill%3D%22%23f2b705%22%20d%3D%22M12%202.2a5.2%205.2%200%200%201%205.2%205.2c0%201.9-.9%203.2-2%204.2-.4.4-.6.8-.6%201.4v1.1a1%201%200%200%201-1%201h-1.2l.8%206.6a.72.72%200%200%201-1.44.16L10.5%2015.1H9.4a1%201%200%200%201-1-1V13c0-.6-.2-1-.6-1.4-1.1-1-2-2.3-2-4.2A5.2%205.2%200%200%201%2012%202.2z%22%2F%3E%3C%2Fsvg%3E"),background-repeat:no-repeat;background-position:2px 50%;background-size:16px 16px;padding-left:20px!important}',
         '.dsh-ac-live{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
         '[data-ac-theme="light"] .dsh-ac-preview{box-shadow:0 8px 24px rgba(0,0,0,.14);border-color:rgba(0,0,0,.12)}',
         '[data-ac-theme="light"] .dsh-ac-day{background:color-mix(in srgb,var(--dsw-alias-bg-base,#fff) 90%,transparent);color:#555}',
@@ -1021,143 +1024,92 @@ window.__ModuleLoader__.load({
       if (CFG.pin !== true || !id) return;
       if (pinned.has(id)) pinned.delete(id);
       else pinned.add(id);
-      const rendered = document.querySelectorAll('[data-chat-turn="' + id + '"]');
-      for (let i = 0; i < rendered.length; i += 1) {
-        if (pinned.has(id)) rendered[i].setAttribute(PIN_ATTR, '1');
-        else rendered[i].removeAttribute(PIN_ATTR);
+      const on = pinned.has(id);
+      // 取消钉住时要把“手动展开”的状态一起收掉，否则这一行会一直张着。
+      if (!on && expandedId === id) {
+        expandedId = null;
+        userFolded = true;
       }
-      // 这里以前是 safeApply(true)：点一次 = 一次全量 pass（全表扫描 + 日期头 + 布局写），
-      // 真机长会话点几次就卡的根因。钉住只是“这一行换个字形 + 换条属性”，就地改完即可。
-      const btnNow = pinBtns.get(id);
-      if (btnNow !== undefined && btnNow.isConnected) {
-        const glyphNow = pinned.has(id) ? '📌' : '📍';
-        if (btnNow.textContent !== glyphNow) btnNow.textContent = glyphNow;
-        const flagNow = pinned.has(id) ? '1' : '0';
-        if (btnNow.getAttribute('data-ac-on') !== flagNow) {
-          btnNow.setAttribute('data-ac-on', flagNow);
-          btnNow.setAttribute('aria-pressed', pinned.has(id) ? 'true' : 'false');
+      // 只动这一条的属性（📌 由 CSS 背景画出来），不惊动别的行。
+      const rows = document.querySelectorAll('[data-chat-turn="' + id + '"]');
+      const labelNow = on ? t('unpin') : t('pin');
+      for (let i = 0; i < rows.length; i += 1) {
+        rows[i].setAttribute(PIN_LABEL_ATTR, labelNow);
+        if (on) {
+          rows[i].setAttribute(PIN_ATTR, '1');
+          rows[i].setAttribute('aria-pressed', 'true');
+        } else {
+          rows[i].removeAttribute(PIN_ATTR);
+          rows[i].removeAttribute('aria-pressed');
         }
-        const labelNow = pinned.has(id) ? t('unpin') : t('pin');
-        btnNow.setAttribute('aria-label', labelNow);
-        btnNow.setAttribute('title', labelNow);
       }
       saveMem();
+      // 钉住 = 这一轮不许折起来。行现在是折着的，必须走一趟（尽量轻的一趟）把它展开；
+      // 只是点一下换个字形，不再强制全量重排。
+      safeApply(false);
     }
 
-    const pinBtns = new Map();
-    // 气泡左侧给 📌 腾出的内缩：📌 左缘 3px + 22px 宽 + 一个字符宽 = 文字起点，
-    // 与行内那枚用同一套「前一个字符」的间距口径（不再写死 28px）。
-    const PIN_PAD = 'calc(25px + 1ch)';
-
-    /**
-     * 📌 挂到行/气泡**内部**，位置交给 CSS：不读 getBoundingClientRect、不量文字宽、
-     * 不算坐标、不跟滚动同步。
-     *
-     * 旧实现把按钮画在滚动容器里的浮层上，位置靠 Range/getComputedStyle(::after) 现量，
-     * 所以一屏 120 行就要几百次强制重排；行高晚一步定下来（流式、图片、日期头）时，
-     * 按钮先落在旧坐标上，要等 120ms 兜底那次“校正”才归位 —— 真机上就是
-     * “图钉过几秒冒出来 / 点一下才显形 / 滚动时轻微跳”。
-     */
-    function pinMountFor(user, bubble) {
-      if (user.getAttribute(LINE_ATTR) === '1') return { host: user, kind: 'row' };
-      if (bubble !== null && bubble !== undefined) return { host: bubble, kind: 'bubble' };
-      return { host: user, kind: 'row' };
-    }
-
-    function syncPins(flow, rendered) {
-      if (flow === null || rendered === null) return;
-      if (CFG.pin !== true) {
-        pinBtns.forEach(function (btn) {
-          const wrap = btn.parentNode;
-          if (wrap !== null && wrap.parentNode !== null) wrap.parentNode.removeChild(wrap);
-        });
-        pinBtns.clear();
-        if (flow.getAttribute(PINBOX_ATTR) !== null) flow.removeAttribute(PINBOX_ATTR);
+    function paintPins(flow) {
+      if (flow === null) return;
+      const off = CFG.pin !== true;
+      const rows = flow.children;
+      for (let i = 0; i < rows.length; i += 1) {
+        const row = rows[i];
+        if (row.nodeType !== 1) continue;
+        let id = null;
         try {
-          flow.style.removeProperty('--dsh-ac-pinpad');
-        } catch (err) { /* 没有行内样式 */ }
-        return;
-      }
-      if (flow.getAttribute(PINBOX_ATTR) !== '1') {
-        flow.setAttribute(PINBOX_ATTR, '1');
-        flow.style.setProperty('--dsh-ac-pinpad', PIN_PAD);
-      }
-      const keep = new Set();
-      for (let i = 0; i < rendered.length; i += 1) {
-        const user = rendered[i].user;
-        if (user === null || user.isConnected !== true) continue;
-        const id = user.getAttribute('data-chat-turn');
+          id = row.getAttribute('data-chat-turn');
+        } catch (err) { continue; }   // 一行读属性就抛也不能中断整趟
         if (id === null) continue;
-        // 真机的“过程节点 + 消息节点”是同一个 id 的两个兄弟节点；agent 中间交互还会把
-        // 轮次行套在轮次行里。两种都只认最外层那一行，否则一圈里会冒出两个 📌。
-        if (keep.has(id)) continue;
-        // 应用的行是流容器的直接子节点（虚拟列表 + agent 过程块会造出各种嵌套/回收）。
-        // 只认直接子节点：嵌套行、被回收复用到别处的行，一律不挂 📌。
-        if (user.parentElement === null || user.parentElement.closest(ITEM_SEL) !== null) continue;
-        keep.add(id);
-        const mount = pinMountFor(user, rendered[i].bubble);
-        let btn = pinBtns.get(id);
-        if (btn === undefined || btn.isConnected !== true) {
-          btn = document.createElement('button');
-          btn.type = 'button';
-          btn.className = 'dsh-ac-pin';
-          btn.setAttribute('data-ac-for', id);
-          const wrap = document.createElement('span');
-          wrap.className = 'dsh-ac-pinwrap';
-          wrap.appendChild(btn);
-          pinBtns.set(id, btn);
+        let folded = false;
+        try {
+          folded = row.getAttribute(LINE_ATTR) === '1';
+        } catch (err) { continue; }
+        const isOn = off !== true && pinned.has(id);
+        // 一个轮次在 DOM 里可能是两行（过程节点 + 消息节点）。图钉只画在“有气泡的那一行”：
+        // 折叠时它带着 data-ac-line，展开时它里面有 _bubble；过程节点两样都不是，不画。
+        let hasBubble = folded;
+        if (isOn && !hasBubble) {
+          try {
+            hasBubble = row.querySelector('[class*="_bubble"]') !== null;
+          } catch (err) { hasBubble = false; }
         }
-        const wrap = btn.parentNode;
-        if (wrap !== null) {
-          if (wrap.getAttribute('data-ac-mount') !== mount.kind) wrap.setAttribute('data-ac-mount', mount.kind);
-          if (wrap.parentNode !== mount.host) mount.host.appendChild(wrap);
+        // 钉住的行要一直能看到图钉（钉住后会自动展开），未钉住的行只在折叠成一行时给 📍。
+        if ((!isOn && !folded) || (isOn && !hasBubble)) {
+          if (row.hasAttribute(PINABLE_ATTR)) row.removeAttribute(PINABLE_ATTR);
+          if (row.hasAttribute(PIN_ATTR)) row.removeAttribute(PIN_ATTR);
+          if (row.hasAttribute(PIN_LABEL_ATTR)) row.removeAttribute(PIN_LABEL_ATTR);
+          continue;
         }
-        // 一行一个 📌：行元素被虚拟列表回收后拿去显示别的轮次时，旧包裹可能还留在这个行
-        // （或它的气泡）里，而新轮次又建了一个 —— 真机「自动执行那段两个图钉」就是这么来的。
-        const scope = [user, rendered[i].bubble];
-        for (let k = 0; k < scope.length; k += 1) {
-          const box = scope[k];
-          if (box === null || box === undefined) continue;
-          const strays = box.querySelectorAll('.dsh-ac-pinwrap');
-          for (let m = 0; m < strays.length; m += 1) {
-            const w = strays[m];
-            if (w === wrap) continue;
-            if (w.parentNode !== null) w.parentNode.removeChild(w);
+        if (row.getAttribute(PINABLE_ATTR) !== '1') row.setAttribute(PINABLE_ATTR, '1');
+        const labelNow = isOn ? t('unpin') : t('pin');
+        if (row.getAttribute(PIN_LABEL_ATTR) !== labelNow) row.setAttribute(PIN_LABEL_ATTR, labelNow);
+        if (isOn) {
+          if (row.getAttribute(PIN_ATTR) !== '1') {
+            row.setAttribute(PIN_ATTR, '1');
+            row.setAttribute('aria-pressed', 'true');
           }
-        }
-        const on = pinned.has(id);
-        const glyph = on ? '📌' : '📍';
-        if (btn.textContent !== glyph) btn.textContent = glyph;
-        const flag = on ? '1' : '0';
-        if (btn.getAttribute('data-ac-on') !== flag) {
-          btn.setAttribute('data-ac-on', flag);
-          btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-        }
-        const label = on ? t('unpin') : t('pin');
-        if (btn.getAttribute('aria-label') !== label) {
-          btn.setAttribute('aria-label', label);
-          btn.setAttribute('title', label);
+        } else if (row.hasAttribute(PIN_ATTR)) {
+          row.removeAttribute(PIN_ATTR);
+          row.removeAttribute('aria-pressed');
         }
       }
-      pinBtns.forEach(function (btn, id) {
-        if (keep.has(id) && btn.isConnected) return;
-        const wrap = btn.parentNode;
-        if (wrap !== null && wrap.parentNode !== null) wrap.parentNode.removeChild(wrap);
-        pinBtns.delete(id);
-      });
-      // 应用重渲染 / 虚拟列表回收行元素，都可能留下孤儿包裹，或让旧包裹落到“现在显示
-      // 别的轮次”的行上（真机一圈两个 📌 就是这两种残留）。每趟按“登记表 + 行当前身份”对齐。
-      const wraps = flow.querySelectorAll('.dsh-ac-pinwrap');
-      for (let i = 0; i < wraps.length; i += 1) {
-        const w = wraps[i];
-        const b = w.firstElementChild;
-        const owner = b === null ? undefined : pinBtns.get(b.getAttribute('data-ac-for'));
-        const rowNow = w.closest(ITEM_SEL);
-        const rowId = rowNow === null ? null : rowNow.getAttribute('data-chat-turn');
-        const sameRow = owner === b && b.isConnected && rowId === b.getAttribute('data-ac-for');
-        if (sameRow) continue;
-        if (w.parentNode !== null) w.parentNode.removeChild(w);
-      }
+    }
+
+    /* 图钉命中判定：只在点击那一刻量一次这一行的矩形。📌 画在 100px 起 22px 宽；
+       没有时间戳的行画在 12px 起。平时一个矩形都不量。 */
+    function pinRowAt(target, event) {
+      if (target === null || target.closest === undefined) return null;
+      // 折叠行和“钉住后展开”的行都带 PINABLE；用 LINE_ATTR 找会漏掉展开的那一种。
+      const row = target.closest('[' + PINABLE_ATTR + '="1"]');
+      if (row === null) return null;
+      if (event !== undefined && event !== null && event.button !== undefined && event.button !== 0) return null;
+      const box = row.getBoundingClientRect();
+      const x = event.clientX - box.left;
+      const folded = row.getAttribute(LINE_ATTR) === '1';
+      if (!folded) return x >= 0 && x <= 30 ? row : null;   // 展开时图钉画在气泡左缘
+      const left = row.hasAttribute(TIME_ATTR) ? 100 : 12;
+      return x >= left - 2 && x <= left + 24 ? row : null;
     }
 
     /* ---- A：时间线（日期分组吸头 / 连接线 / hover 预览） ------------------ */
@@ -1501,6 +1453,8 @@ window.__ModuleLoader__.load({
     }
 
     function resetState() {
+      prevFirstId = null;
+      prependAt = 0;
       DBG.counters.reset += 1;
       dbg('RESET');
       expandedId = null;
@@ -1676,6 +1630,8 @@ window.__ModuleLoader__.load({
     // 真机诊断：这一趟 DOM 写完之后视口自己跳了多少（只读 scrollTop，不做任何补偿）。
     // 出问题时在 GUI 控制台跑一次 __acAudit()，就能分清是插件写的高度带的，还是应用自己滚的。
     let motionDeferAt = 0;
+    let prevFirstId = null;
+    let prependAt = 0;
 
     /* 应用（dsh-client-ui-chat 的 ChatReading/flow motion）在折叠、翻页动画期间会把自己的
        scroller 的 overflow-anchor 设成 none，然后按它自己量的高度写 scrollTop；
@@ -1715,7 +1671,7 @@ window.__ModuleLoader__.load({
       if (quietNow) {
         if (pinsSyncAllowed()) {
           try {
-            if (lastPinFlow !== null && lastPinFlow.isConnected) syncPins(lastPinFlow, lastPinRows);
+            if (lastPinFlow !== null && lastPinFlow.isConnected) paintPins(lastPinFlow);
           } catch (err) { /* 覆盖层刷新失败不影响主流程 */ }
         }
         window.setTimeout(schedule, Math.min(400, scrollQuietUntil - Date.now() + 40));
@@ -1761,6 +1717,42 @@ window.__ModuleLoader__.load({
         }
       }
       motionDeferAt = 0;
+      /* 加载更早：应用先插行、再按它自己的测量补偏移。这段窗口里我们不改任何高度，
+         否则它补偏移拿的是中间态 —— 真机「上翻加载更早直接跳到底部」。
+         判据只看轮次 id：最小 id 变小 = 上面新插进了行。 */
+      const firstIdNow = list.length > 0 ? list[0].id : null;
+      if (firstIdNow !== null) {
+        if (prevFirstId !== null && firstIdNow !== prevFirstId) {
+          // 首行换了、而上一轮的首行还在 = 上面插进了更早的轮次（不是换会话）。
+          let stillThere = null;
+          try {
+            stillThere = flow.querySelector('[data-chat-turn="' + prevFirstId + '"]');
+          } catch (err) { stillThere = null; }
+          if (stillThere !== null) prependAt = Date.now();
+        }
+        prevFirstId = firstIdNow;
+      }
+      // 这一趟要改行高，而且很可能是在“加载更早”的窗口里：先记住视口顶部那一行，
+      // 改完把差值补给 scrollTop。应用自己补偏移时拿的是中间态，我们不等它的结果。
+      const compensating = prependAt !== 0 && Date.now() - prependAt < 700;
+      let anchorEl = null;
+      let anchorTop0 = 0;
+      let anchorScroll0 = 0;
+      const anchorScroller = chatScrollerFor(flow) || scrollWatchedHost;
+      if (compensating && anchorScroller !== null) {
+        anchorScroll0 = anchorScroller.scrollTop;
+        const edge = anchorScroller.getBoundingClientRect().top + 1;
+        const kids = flow.children;
+        for (let i = 0; i < kids.length; i += 1) {
+          const kid = kids[i];
+          if (kid.nodeType !== 1 || kid.getAttribute('data-chat-turn') === null) continue;
+          if (kid.getBoundingClientRect().bottom > edge) {
+            anchorEl = kid;
+            anchorTop0 = kid.getBoundingClientRect().top;
+            break;
+          }
+        }
+      }
       const beforeExpanded = expandedId;
       const key = sessionKey(flow);
       let restored = null;
@@ -1846,7 +1838,6 @@ window.__ModuleLoader__.load({
 
         setAttr(user, USER_ATTR, '1');
         user.removeAttribute(HIDE_ATTR);
-        setAttr(user, PIN_ATTR, isPinned(group.id) ? '1' : '0');
         setAttr(user, 'role', 'button');
         setAttr(user, 'tabindex', '0');
         setAttr(user, 'aria-expanded', expanded ? 'true' : 'false');
@@ -1918,7 +1909,11 @@ window.__ModuleLoader__.load({
       }
       // 放在最后一次会改变行位置的 DOM 操作之后：日期头/分叉徽标会让所有行下移，
       // 先写坐标就会整体错位（真机"图标乱放"的根因之一）。
-      if (!quietNow || pinsSyncAllowed()) syncPins(flow, rendered);
+      if (!quietNow || pinsSyncAllowed()) paintPins(flow);
+      if (anchorEl !== null && anchorEl.isConnected && anchorScroller !== null) {
+        const shift = anchorEl.getBoundingClientRect().top - anchorTop0;
+        if (Math.abs(shift) >= 1) anchorScroller.scrollTop = anchorScroll0 + shift;
+      }
       lastPinFlow = flow;
       lastPinRows = rendered;
       saveMem();
@@ -1953,6 +1948,13 @@ window.__ModuleLoader__.load({
         event.stopPropagation();
         const id = pinBtn.getAttribute('data-ac-for');
         if (id) togglePin(id);
+        return;
+      }
+      const pinRow = pinRowAt(target, event);
+      if (pinRow !== null) {
+        event.preventDefault();
+        event.stopPropagation();
+        togglePin(pinRow.getAttribute('data-chat-turn'));
         return;
       }
       if (target.closest('a,button') !== null) return;
@@ -2233,7 +2235,7 @@ window.__ModuleLoader__.load({
       kill('.dsh-ac-pinwrap');
       kill('.dsh-ac-pin');
       const ATTRS = [HIDE_ATTR, LINE_ATTR, USER_ATTR, TEXT_ATTR, TIME_ATTR, FRESH_ATTR,
-        PIN_ATTR, PINBOX_ATTR, DAY_ATTR, FILTER_ATTR, HIT_ATTR, 'data-ac-pos'];
+        PIN_ATTR, PINABLE_ATTR, PIN_LABEL_ATTR, PINBOX_ATTR, DAY_ATTR, FILTER_ATTR, HIT_ATTR, 'data-ac-pos'];
       const rows = document.querySelectorAll(ITEM_SEL);
       for (let i = 0; i < rows.length; i += 1) {
         const el = rows[i];
@@ -2258,7 +2260,6 @@ window.__ModuleLoader__.load({
           if (name.indexOf('--ac-find') === 0 || name.indexOf('--ac-q') === 0) root.removeProperty(name);
         }
       } catch (err) { /* 拿不到根样式就跳过 */ }
-      pinBtns.clear();
       lastPinFlow = null;
       lastPinRows = null;
       lastIdleSig = '';

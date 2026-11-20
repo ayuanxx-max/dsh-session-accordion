@@ -3,8 +3,9 @@
      * 4. 样式：一个 <style>，全部由属性驱动；没有一行样式靠 JS 逐行写
      * ================================================================== */
     const PIN_ON = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%234D6BFE%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
-    const PIN_LAYOUT = 'background-position:right 9px 50%,2px 50%!important;background-size:14px 14px,12px 12px!important;background-repeat:no-repeat!important;';
+    const PIN_LAYOUT = 'background-position:100px 50%,2px 50%!important;background-size:14px 14px,12px 12px!important;background-repeat:no-repeat!important;';
 const PIN_OFF = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%239AA0A6%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
+const PIN_HOVER = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2024%2024%27%20width%3D%2724%27%20height%3D%2724%27%3E%3Cpath%20fill%3D%27%23E5484D%27%20d%3D%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27%2F%3E%3C%2Fsvg%3E")';
     const CHEVRON = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2712%27%20height=%2712%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%23909090%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpolyline%20points=%279%206%2015%2012%209%2018%27/%3E%3C/svg%3E")';
 
     /* 图钉几何：折叠行 22×22 画在 left=100px（无时间戳 12px）；展开钉住行 16×16 画在气泡左缘。
@@ -33,7 +34,7 @@ const PIN_OFF = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3
       '[data-ac-line="1"]{height:36px!important;max-height:36px!important;min-height:36px!important}',
 
       /* 时间胶囊 */
-      '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:11px;top:50%;',
+      '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:20px;top:50%;',
       'transform:translateY(-50%);font:11px/1 ui-monospace,SFMono-Regular,Consolas,monospace;',
       'color:var(--dsw-alias-label-tertiary,#9a9a9a);letter-spacing:-.2px;pointer-events:none}',
       '[data-ac-line="1"]:not([data-ac-time])::before{content:none}',
@@ -51,7 +52,10 @@ const PIN_OFF = 'url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3
       '[data-ac-line="1"][data-ac-pinable="1"]{background-image:' + PIN_OFF + ',' + CHEVRON + '!important;' + PIN_LAYOUT + '}',
       'background-position:100px 50%!important;background-size:22px 22px!important}',
       
-      '[data-ac-line="1"][data-ac-pinable="1"]:hover{background-image:' + PIN_ON + ',' + CHEVRON + '!important;' + PIN_LAYOUT + '}',
+      '[data-ac-line="1"][data-ac-pinable="1"]:hover{background-image:' + PIN_HOVER + ',' + CHEVRON + '!important;' + PIN_LAYOUT
+      + 'background-color:color-mix(in srgb,#E5484D 10%,var(--dsw-alias-bg-elevated,#f4f4f5))!important;'
+      + 'border-left-color:#E5484D!important}',
+      '[data-ac-line="1"][data-ac-pinable="1"]:not([data-ac-time]){background-position:20px 50%,2px 50%!important}',
       '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_ON + ',' + CHEVRON + '!important;' + PIN_LAYOUT,
       'border-left-color:var(--dsw-alias-brand-primary,#2f6bff)!important;',
       'background-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 8%,var(--dsw-alias-bg-elevated,#f4f4f5))!important}',

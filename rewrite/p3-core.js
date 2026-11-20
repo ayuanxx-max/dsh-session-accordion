@@ -31,24 +31,25 @@
       if (tz !== undefined) {
         try {
           const parts = new Intl.DateTimeFormat('en-GB', {
-            month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz,
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz,
           }).formatToParts(d);
-          let mo = '', da = '', hh = '', mi = '';
+          let yr = '', mo = '', da = '', hh = '', mi = '';
           for (let i = 0; i < parts.length; i += 1) {
+            if (parts[i].type === 'year') yr = parts[i].value;
             if (parts[i].type === 'month') mo = parts[i].value;
             if (parts[i].type === 'day') da = parts[i].value;
             if (parts[i].type === 'hour') hh = parts[i].value;
             if (parts[i].type === 'minute') mi = parts[i].value;
           }
           if (hh !== '' && mi !== '') {
-            const head = mo !== '' && da !== '' ? mo + '-' + da + ' ' : '';
+            const head = yr !== '' && mo !== '' && da !== '' ? yr + '-' + mo + '-' + da + ' ' : '';
             return head + two(Number(hh) % 24) + ':' + mi;
           }
         } catch (err) {
           /* 非法时区名：退回本地时间 */
         }
       }
-      return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
     }
 
     /** 任意时钟文本 → MM-DD HH:mm / HH:mm；认不出就截断原样返回。 */
@@ -56,7 +57,7 @@
       const v = String(raw === undefined || raw === null ? '' : raw).replace(/\s+/g, ' ').trim();
       if (v === '') return '';
       let m = /(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
-      if (m !== null) return pad2(Number(m[2])) + '-' + pad2(Number(m[3])) + ' ' + pad2(Number(m[4])) + ':' + m[5];
+      if (m !== null) return m[1] + '-' + pad2(Number(m[2])) + '-' + pad2(Number(m[3])) + ' ' + pad2(Number(m[4])) + ':' + m[5];
       m = /(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
       if (m !== null) return pad2(Number(m[1])) + '-' + pad2(Number(m[2])) + ' ' + pad2(Number(m[3])) + ':' + m[4];
       m = /\b(\d{1,2}):(\d{2})\b/.exec(v);

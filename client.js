@@ -278,6 +278,11 @@ window.__ModuleLoader__.load({
     const PIN_RED = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%23e5484d%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
     const PIN_BLUE = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%232f6bff%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
 
+    /* 钉住态用实心 📌，未钉住用描边图钉 */
+    const PIN_ON_GREY = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%239aa0a6%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/svg%3E")';
+    const PIN_ON_RED = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%23e5484d%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/svg%3E")';
+    const PIN_ON_BLUE = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%232f6bff%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/svg%3E")';
+
     const CSS = [
       '#' + STYLE_ID + '-live{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;',
       'overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
@@ -291,7 +296,7 @@ window.__ModuleLoader__.load({
       'border-radius:10px!important;background-color:rgba(127,127,127,.10)!important;',
       'background-image:' + PIN_GREY + ',' + CHEVRON + '!important;',
       'background-repeat:no-repeat,no-repeat!important;',
-      'background-position:100px 50%,calc(100% - 21px) 50%!important;',
+      'background-position:132px 50%,calc(100% - 21px) 50%!important;',
       'background-size:14px 14px,12px 12px!important;',
       'box-shadow:none!important;outline:none!important;cursor:pointer!important;',
       'color:var(--dsw-alias-label-secondary,#6b6b6b)!important;font:inherit!important;text-align:left!important;',
@@ -299,12 +304,12 @@ window.__ModuleLoader__.load({
       '[data-ac-line="1"]>*{display:none!important}',
 
       '[data-ac-line="1"]::before{content:attr(data-ac-time);position:absolute;left:8px;top:50%;',
-      'transform:translateY(-50%);width:86px;text-align:center;font:11px/18px ui-monospace,SFMono-Regular,Consolas,monospace;',
+      'transform:translateY(-50%);width:120px;text-align:center;font:11px/18px ui-monospace,SFMono-Regular,Consolas,monospace;',
       'border-radius:999px;letter-spacing:.02em;font-variant-numeric:tabular-nums;',
       'color:var(--dsw-alias-label-tertiary,#9aa0a6);background:rgba(127,127,127,.16);pointer-events:none}',
       '[data-ac-line="1"]:not([data-ac-time])::before{content:none}',
 
-      '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:124px;right:34px;top:50%;',
+      '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:156px;right:34px;top:50%;',
       'transform:translateY(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
       'font-weight:500;color:var(--dsw-alias-label-primary,#2f2f2f);pointer-events:none}',
       '[data-ac-line="1"]:not([data-ac-time])::after{left:36px}',
@@ -314,15 +319,16 @@ window.__ModuleLoader__.load({
 
       '[data-ac-line="1"]:hover{background-color:rgba(127,127,127,.16)!important;',
       'background-image:' + PIN_RED + ',' + CHEVRON + '!important}',
-      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_BLUE + ',' + CHEVRON + '!important}',
-      '[data-ac-line="1"][data-ac-pinned="1"]:hover{background-image:' + PIN_RED + ',' + CHEVRON + '!important}',
+      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_ON_BLUE + ',' + CHEVRON + '!important}',
+      '[data-ac-line="1"][data-ac-pinned="1"]:hover{background-image:' + PIN_ON_RED + ',' + CHEVRON + '!important}',
 
       '[data-ac-pinned="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
       'background-repeat:no-repeat!important;background-position:left 4px center!important;',
       'background-size:14px 14px!important;padding-left:24px!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_RED + '!important}',
-      '[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_BLUE + '!important}',
+      '[data-ac-pinned="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_ON_RED + '!important}',
+      '[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_ON_BLUE + '!important}',
       '[data-ac-pinned="1"][data-ac-line="1"]{background-color:rgba(111,140,255,.12)!important;cursor:pointer}',
 
       /* 新轮淡入 */
@@ -352,7 +358,7 @@ window.__ModuleLoader__.load({
       '#dsh-ac-find{position:fixed;z-index:2147482000;display:flex;align-items:center;justify-content:center;',
       'border:0;border-radius:999px;cursor:pointer;padding:0;margin:0;',
       'width:var(--ac-find-size,32px);height:var(--ac-find-size,32px);',
-      'right:var(--ac-find-right,20px);bottom:var(--ac-find-bottom,72px);',
+      'left:var(--ac-find-left,16px);top:var(--ac-find-top,16px);',
       'background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
       'color:var(--dsw-alias-label-secondary,#666);box-shadow:0 2px 10px rgba(0,0,0,.12);',
       'opacity:.55;transition:opacity .12s ease}',
@@ -361,7 +367,7 @@ window.__ModuleLoader__.load({
 
       /* 搜索框：开在入口左侧，同一行 */
       '#dsh-ac-search{position:fixed;z-index:2147482001;display:none;align-items:center;gap:6px;',
-      'right:var(--ac-q-right,60px);bottom:var(--ac-q-bottom,72px);height:var(--ac-find-size,32px);',
+      'left:var(--ac-q-left,60px);top:var(--ac-q-top,16px);height:var(--ac-find-size,32px);',
       'padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-elevated,#fff);',
       'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
       '#dsh-ac-search .dsh-ac-q{border:0;outline:none;background:transparent;color:inherit;',
@@ -426,24 +432,25 @@ window.__ModuleLoader__.load({
       if (tz !== undefined) {
         try {
           const parts = new Intl.DateTimeFormat('en-GB', {
-            month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz,
+            year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: tz,
           }).formatToParts(d);
-          let mo = '', da = '', hh = '', mi = '';
+          let yr = '', mo = '', da = '', hh = '', mi = '';
           for (let i = 0; i < parts.length; i += 1) {
+            if (parts[i].type === 'year') yr = parts[i].value;
             if (parts[i].type === 'month') mo = parts[i].value;
             if (parts[i].type === 'day') da = parts[i].value;
             if (parts[i].type === 'hour') hh = parts[i].value;
             if (parts[i].type === 'minute') mi = parts[i].value;
           }
           if (hh !== '' && mi !== '') {
-            const head = mo !== '' && da !== '' ? mo + '-' + da + ' ' : '';
+            const head = yr !== '' && mo !== '' && da !== '' ? yr + '-' + mo + '-' + da + ' ' : '';
             return head + two(Number(hh) % 24) + ':' + mi;
           }
         } catch (err) {
           /* 非法时区名：退回本地时间 */
         }
       }
-      return pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
+      return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' + two(d.getHours()) + ':' + two(d.getMinutes());
     }
 
     /** 任意时钟文本 → MM-DD HH:mm / HH:mm；认不出就截断原样返回。 */
@@ -451,7 +458,7 @@ window.__ModuleLoader__.load({
       const v = String(raw === undefined || raw === null ? '' : raw).replace(/\s+/g, ' ').trim();
       if (v === '') return '';
       let m = /(\d{4})-(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
-      if (m !== null) return pad2(Number(m[2])) + '-' + pad2(Number(m[3])) + ' ' + pad2(Number(m[4])) + ':' + m[5];
+      if (m !== null) return m[1] + '-' + pad2(Number(m[2])) + '-' + pad2(Number(m[3])) + ' ' + pad2(Number(m[4])) + ':' + m[5];
       m = /(\d{1,2})-(\d{1,2})[ T](\d{1,2}):(\d{2})/.exec(v);
       if (m !== null) return pad2(Number(m[1])) + '-' + pad2(Number(m[2])) + ' ' + pad2(Number(m[3])) + ':' + m[4];
       m = /\b(\d{1,2}):(\d{2})\b/.exec(v);
@@ -988,8 +995,7 @@ window.__ModuleLoader__.load({
         log('info', 'active: turns=' + ids.length + ' expanded=' + String(openId));
       }
       return true;
-          try { schedulePinSync(); } catch (err) { /* 图钉在下一帧跟渲染 */ }
-    }
+        }
 
     let logged = false;
 
@@ -1082,8 +1088,8 @@ window.__ModuleLoader__.load({
        这里只把槽位值挂成变量，供命中测试与调试读取，不做任何文字测量。 */
     function placePin(user) {
       const stamped = (user.getAttribute(ATTR.time) || '') !== '';
-      styleVar(user, '--ac-pin-x', stamped ? '100px' : '12px');
-      styleVar(user, '--ac-text-x', stamped ? '124px' : '36px');
+      styleVar(user, '--ac-pin-x', stamped ? '132px' : '12px');
+      styleVar(user, '--ac-text-x', stamped ? '156px' : '36px');
     }
 
     function paintPins(flow, gs) {
@@ -1113,7 +1119,7 @@ window.__ModuleLoader__.load({
     /* ---- 日期吸头：按 stamp 的日期段分组，幂等地插在每段第一行前面 ---- */
     function dayKeyOf(user) {
       const stamp = user.getAttribute(ATTR.time) || '';
-      if (/^\d{2}-\d{2}[ ]/.test(stamp)) return stamp.slice(0, 5);
+      if (/^\d{4}-\d{2}-\d{2}[ ]/.test(stamp)) return stamp.slice(0, 10);
       return stamp === '' ? '' : 'u';
     }
 
@@ -1447,16 +1453,16 @@ window.__ModuleLoader__.load({
       return true;
     }
 
-    /* ---- 🔍 入口：与发送箭头同尺寸、右对齐、贴其上方 6px ---------------- */
+    /* ---- 🔍 入口：与发送箭头同尺寸，钉在会话区左上角（position:fixed，滚动不动） ---- */
     function clearFindGeom() {
       S.findGeom = '';
       try {
         const st = document.documentElement.style;
-        st.removeProperty('--ac-find-right');
-        st.removeProperty('--ac-find-bottom');
+        st.removeProperty('--ac-find-left');
+        st.removeProperty('--ac-find-top');
         st.removeProperty('--ac-find-size');
-        st.removeProperty('--ac-q-right');
-        st.removeProperty('--ac-q-bottom');
+        st.removeProperty('--ac-q-left');
+        st.removeProperty('--ac-q-top');
       } catch (err) { /* 没有就没有 */ }
     }
 
@@ -1527,21 +1533,27 @@ window.__ModuleLoader__.load({
       try { r = send.getBoundingClientRect(); } catch (err) { r = null; }
       if (r === null) { btn.style.display = 'none'; return; }
       const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      const right = Math.round((window.innerWidth || 0) - r.right);
-      const bottom = Math.round((window.innerHeight || 0) - r.top + 6);
-      const geom = size + ':' + right + ':' + bottom;
+      /* 位置固定在会话区左上角；只跟随滚动容器本身的框（不是内容），滚动时不重算 */
+      let host = null;
+      try { host = chatScrollerFor(S.flow); } catch (err) { host = null; }
+      if (host === null) host = S.flow;
+      let hb = null;
+      try { hb = host === null ? null : host.getBoundingClientRect(); } catch (err) { hb = null; }
+      const left = Math.round(hb === null ? 16 : hb.left + 12);
+      const top = Math.round(hb === null ? 16 : hb.top + 12);
+      const geom = size + ':' + left + ':' + top;
       btn.setAttribute('aria-pressed', S.searchOpen === true ? 'true' : 'false');
       if (geom === S.findGeom) { if (btn.style.display !== 'flex') btn.style.display = 'flex'; return; }
       S.findGeom = geom;
       S.findBase = geom;
-      S.findRight = right;
+      S.findRight = left;
       try {
         const st = document.documentElement.style;
-        st.setProperty('--ac-find-right', right + 'px');
-        st.setProperty('--ac-find-bottom', bottom + 'px');
+        st.setProperty('--ac-find-left', left + 'px');
+        st.setProperty('--ac-find-top', top + 'px');
         st.setProperty('--ac-find-size', size + 'px');
-        st.setProperty('--ac-q-right', (right + size + 8) + 'px');
-        st.setProperty('--ac-q-bottom', bottom + 'px');
+        st.setProperty('--ac-q-left', (left + size + 8) + 'px');
+        st.setProperty('--ac-q-top', top + 'px');
       } catch (err) { /* 只影响外观 */ }
       btn.style.display = 'flex';
     }
@@ -1663,7 +1675,7 @@ window.__ModuleLoader__.load({
       return true;
     }
 
-    /** 折叠行的钉住热区：left-2..left+24（left 有/无时间戳分别 100/12）；展开钉住行 0..30。 */
+    /** 折叠行的钉住热区：left-2..left+24（left 有/无时间戳分别 132/12，正对 14px 钉子）；展开钉住行 = 气泡左缘 30px 内。 */
     function pinRowAt(row, ev) {
       if (S.cfg.pin !== true) return false;
       if (row.getAttribute(ATTR.pinable) !== '1') return false;
@@ -1678,7 +1690,7 @@ window.__ModuleLoader__.load({
         const bx = ev.clientX - br.left;
         return bx >= -2 && bx <= 30 && ev.clientY >= br.top && ev.clientY <= br.bottom;
       }
-      const left = row.hasAttribute(ATTR.time) ? 100 : 12;
+      const left = row.hasAttribute(ATTR.time) ? 132 : 12;
       return x >= left - 2 && x <= left + 24;
     }
 
@@ -1824,102 +1836,6 @@ window.__ModuleLoader__.load({
     }
 
     /* ================================================================== *
-     * 10b. 图钉：背景图画在行上，JS 只做「命中判定 + 切换」
-     *
-     * 为什么不建按钮层：钉子位置由 CSS 固定（有时间戳 100px、无 12px、
-     * 展开行画在气泡左缘），不需要 pinAnchor() 那种按文字坐标逐行测量；
-     * 一量整页就是强制同步布局，长会话滚动/流式时会直接卡。
-     * 这里只挂一个委托 click：命中槽位才 togglePin，成本 O(1)。
-     * ================================================================== */
-    let pinBoundFlow = null;
-    let pinClickFn = null;
-
-    /* 折叠行槽位：11 的时间胶囊 8..94，钉子 100..122 居中对齐；摘要从 124 起 */
-    const PIN_SLOT_STAMPED = 100;
-    const PIN_SLOT_BARE = 12;
-    const PIN_SLOT_OPEN = 2;
-    const PIN_HIT = 13;          /* 命中半径：槽位 ±13px，和 22px 视觉宽度一致 */
-
-    function pinSlotOf(row) {
-      if (row.getAttribute(ATTR.line) === '1') {
-        return (row.getAttribute(ATTR.time) || '') === '' ? PIN_SLOT_BARE : PIN_SLOT_STAMPED;
-      }
-      return PIN_SLOT_OPEN;
-    }
-
-    /** 命中测试：只读一次 rect，且只在 click 时发生。 */
-    function pinHit(row, x, y) {
-      let box = null;
-      try { box = row.getBoundingClientRect(); } catch (err) { return false; }
-      if (box === null || !(box.width > 0 && box.height > 0)) return false;
-      if (y < box.top || y > box.bottom) return false;
-      if (row.getAttribute(ATTR.line) === '1') {
-        const rel = x - box.left;
-        const slot = pinSlotOf(row);
-        return rel >= slot - PIN_HIT && rel <= slot + PIN_HIT + 10;
-      }
-      /* 展开行：钉子画在气泡左缘，命中区跟气泡对齐（一次 rect，只发生在 click） */
-      let bubble = null;
-      try { bubble = row.querySelector('[class*="_bubble"]'); } catch (err) { bubble = null; }
-      if (bubble === null) return x - box.left <= 26;
-      const bb = bubble.getBoundingClientRect();
-      return x >= bb.left - 2 && x <= bb.left + 26 && y >= bb.top && y <= bb.bottom;
-    }
-
-    function pinRowOfEvent(ev) {
-      const target = ev.target;
-      if (target === null || target.nodeType !== 1 || typeof target.closest !== 'function') return null;
-      let row = null;
-      try { row = target.closest('[' + ATTR.pinable + '="1"]'); } catch (err) { row = null; }
-      return row;
-    }
-
-    function pinOnClick(ev) {
-      if (S.cfg.pin !== true) return;
-      if (ev.button !== undefined && ev.button !== 0) return;
-      const row = pinRowOfEvent(ev);
-      if (row === null) return;
-      if (!pinHit(row, ev.clientX, ev.clientY)) return;
-      const id = row.getAttribute(ITEM_ID_ATTR()) || '';
-      if (id === '') return;
-      try {
-        ev.preventDefault();
-        ev.stopPropagation();
-      } catch (err) { /* 老浏览器没有这两个方法 */ }
-      togglePin(id);
-    }
-
-    function pinBind() {
-      const flow = S.flow;
-      if (flow === null || flow === pinBoundFlow) return;
-      pinUnbind();
-      pinBoundFlow = flow;
-      pinClickFn = function (ev) { pinOnClick(ev); };
-      flow.addEventListener('click', pinClickFn, true);
-    }
-
-    function pinUnbind() {
-      if (pinBoundFlow !== null && pinClickFn !== null) {
-        try { pinBoundFlow.removeEventListener('click', pinClickFn, true); } catch (err) { /* 已移除 */ }
-      }
-      pinBoundFlow = null;
-      pinClickFn = null;
-    }
-
-    /* 渲染/空闲时只要保证监听还挂在新 flow 上；不测量、不建节点 */
-    function schedulePinSync() {
-      pinBind();
-    }
-
-    function pinStart() {
-      pinBind();
-    }
-
-    function pinStop() {
-      pinUnbind();
-    }
-
-    /* ================================================================== *
      * 11. 调度：所有异步入口都经过这里，stop() 之后一律不跑
      * ================================================================== */
     function schedule(delay) {
@@ -1940,7 +1856,6 @@ window.__ModuleLoader__.load({
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (!S.started || S.disposed) return;
       safeRender(false);
-      try { schedulePinSync(); } catch (err) { /* 图钉标签每秒兜底刷新 */ }
       S.idleTimer = setTimeout(idleTick, T.idleTick);
     }
 
@@ -2121,7 +2036,6 @@ window.__ModuleLoader__.load({
       startObserver(S.flow);
       startBodyObserver();
       safeRender(true);
-      try { pinStart(); } catch (err) { log('warn', 'pin start failed', err); }
       idleTick();
       return true;
     }
@@ -2142,7 +2056,6 @@ window.__ModuleLoader__.load({
       if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
       hidePreview();
-      try { pinStop(); } catch (err) { log('warn', 'pin stop failed', err); }
       offAll();
       restoreDom();
       resetState();

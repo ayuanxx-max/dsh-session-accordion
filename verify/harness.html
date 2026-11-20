@@ -268,7 +268,7 @@ function pinOf(user) {
   var folded = row.getAttribute('data-ac-line') === '1';
   var bubble = folded ? null : row.querySelector('[class*="_bubble"]');
   var box = (folded || bubble === null) ? row.getBoundingClientRect() : bubble.getBoundingClientRect();
-  var left = folded ? box.left + (row.hasAttribute('data-ac-time') ? 100 : 12) : box.left + 4;
+  var left = folded ? box.left + (row.hasAttribute('data-ac-time') ? 132 : 12) : box.left + 4;
   var size = 14;
   var top = box.top + box.height / 2 - size / 2;
   var on = row.getAttribute('data-ac-pinned') === '1';
@@ -294,7 +294,7 @@ function clickPin(row) {
   var folded = row.getAttribute('data-ac-line') === '1';
   var bubble = folded ? null : row.querySelector('[class*="_bubble"]');
   if (bubble !== null) box = bubble.getBoundingClientRect();
-  var x = box.left + (folded ? (row.hasAttribute('data-ac-time') ? 108 : 20) : 8);
+  var x = box.left + (folded ? (row.hasAttribute('data-ac-time') ? 140 : 20) : 8);
   row.dispatchEvent(new MouseEvent('click', {
     bubbles: true, cancelable: true, clientX: x, clientY: box.top + box.height / 2
   }));
@@ -569,7 +569,7 @@ var checks = {
         if (gs[i].id === 'a2') full = u.getAttribute('data-ac-time');
         if (gs[i].id === 'a3') bare = u.getAttribute('data-ac-time');
       }
-      return { ok: full === '11-04 10:00' && bare === '09:41', detail: { full: full, bare: bare } };
+      return { ok: full === '2026-11-04 10:00' && bare === '09:41', detail: { full: full, bare: bare } };
     });
   },
   keyboardToggle: function () {
@@ -589,7 +589,7 @@ var checks = {
     if (!dbg || typeof dbg.fmtTime !== 'function') return { ok: false, detail: 'no __acDebug.fmtTime' };
     var d = new Date(946684800000);
     var p2 = function (n) { return n < 10 ? '0' + n : '' + n; };
-    var want = p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+    var want = d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
     var got = dbg.fmtTime(946684800000);
     return { ok: got === want, detail: { got: got, want: want } };
   },
@@ -776,13 +776,13 @@ var checks = {
     }).then(function () {
       var root = document.documentElement.style;
       var pins = pinCount();
-      var vars = ['--ac-find-right', '--ac-find-bottom', '--ac-find-size', '--ac-q-right', '--ac-q-bottom']
+      var vars = ['--ac-find-left', '--ac-find-top', '--ac-find-size', '--ac-q-left', '--ac-q-top']
         .filter(function (name) { return root.getPropertyValue(name) !== ''; });
       var find = document.getElementById('dsh-ac-find');
       window.__acStart();
       return wait(300).then(function () {
         var back = document.getElementById('dsh-ac-find') !== null;
-        var varsBack = document.documentElement.style.getPropertyValue('--ac-find-right') !== '';
+        var varsBack = document.documentElement.style.getPropertyValue('--ac-find-left') !== '';
         return {
           ok: pins === 0 && vars.length === 0 && find === null && back && varsBack,
           detail: { pins: pins, varsLeft: vars, find: find !== null, findBack: back, varsBack: varsBack }
@@ -791,53 +791,39 @@ var checks = {
     });
   },
   findOnComposer: function () {
-    /* 入口挂在会话框右上：与发送箭头同尺寸、右边缘对齐、贴在箭头正上方；
-       搜索输入框开在它左侧同一行，点开/收起都不挪位置。 */
+    /* 入口钉在会话区左上角（position:fixed），尺寸跟发送箭头一致；搜索框开在它右侧同一行；
+       滚动会话时入口不动。 */
     helpers.seed(6);
     return wait(420).then(function () {
       var btn = document.getElementById('dsh-ac-find');
       var send = document.getElementById('mock-send');
-      if (btn === null || send === null) {
-        return { ok: false, detail: { btn: btn !== null, send: send !== null } };
-      }
+      if (btn === null || send === null) return { ok: false, detail: { btn: btn !== null, send: send !== null } };
       var b = btn.getBoundingClientRect();
       var s = send.getBoundingClientRect();
+      var sc = document.getElementById('scroll').getBoundingClientRect();
       var detail = {
-        btnTop: Math.round(b.top), btnBottom: Math.round(b.bottom), btnRight: Math.round(b.right),
-        sendTop: Math.round(s.top), sendRight: Math.round(s.right),
-        size: Math.round(b.height), sendSize: Math.round(s.height),
-        aboveGap: Math.round(s.top - b.bottom), movedOnResize: false
+        btnTop: Math.round(b.top), btnLeft: Math.round(b.left),
+        scrollTop: Math.round(sc.top), scrollLeft: Math.round(sc.left),
+        size: Math.round(b.height), sendSize: Math.round(s.height), movedOnScroll: false
       };
       detail.sameSize = Math.abs(b.height - s.height) <= 1;
-      detail.rightAligned = Math.abs(b.right - s.right) <= 1;
-      detail.above = s.top - b.bottom >= 0 && s.top - b.bottom <= 16;
-      window.dispatchEvent(new Event('resize'));
-      return wait(280).then(function () {
-        var again = document.getElementById('dsh-ac-find');
-        if (again === null) { detail.movedOnResize = true; return { ok: false, detail: detail }; }
-        var b2 = again.getBoundingClientRect();
-        detail.movedOnResize = Math.abs(b2.top - b.top) > 2 || Math.abs(b2.left - b.left) > 2;
-        again.click();
-        return wait(280).then(function () {
+      detail.nearTopLeft = b.left - sc.left >= 0 && b.left - sc.left <= 24 && b.top - sc.top >= 0 && b.top - sc.top <= 24;
+      var scroller = document.getElementById('scroll');
+      scroller.scrollTop += 240;
+      return wait(240).then(function () {
+        var b2 = btn.getBoundingClientRect();
+        detail.movedOnScroll = Math.abs(b2.top - b.top) > 2 || Math.abs(b2.left - b.left) > 2;
+        btn.click();
+        return wait(260).then(function () {
           var box = document.getElementById('dsh-ac-search');
           var q = box === null ? null : box.getBoundingClientRect();
           detail.searchVisible = box !== null && box.style.display === 'flex';
-          detail.searchGapToBtn = q === null ? null : Math.round(b2.left - q.right);
-          detail.searchRowDelta = q === null ? null
-            : Math.round((q.top + q.height / 2) - (b2.top + b2.height / 2));
-          detail.searchLeftOfBtn = q !== null && q.right <= b2.left + 1 && b2.left - q.right <= 40;
-          detail.searchSameRow = q !== null &&
-            Math.abs((q.top + q.height / 2) - (b2.top + b2.height / 2)) <= 3;
-          if (box !== null) {
-            var closer = box.querySelector('.dsh-ac-close');
-            if (closer !== null) closer.click();
-          }
+          detail.searchRightOfBtn = q !== null && q.left >= b2.right - 2 && q.left - b2.right <= 40;
+          detail.searchSameRow = q !== null && Math.abs((q.top + q.height / 2) - (b2.top + b2.height / 2)) <= 3;
+          if (box !== null) { var closer = box.querySelector('.dsh-ac-close'); if (closer !== null) closer.click(); }
           return wait(200).then(function () {
-            return {
-              ok: detail.sameSize && detail.rightAligned && detail.above && !detail.movedOnResize &&
-                  detail.searchVisible && detail.searchLeftOfBtn && detail.searchSameRow,
-              detail: detail
-            };
+            return { ok: detail.sameSize && detail.nearTopLeft && !detail.movedOnScroll &&
+                         detail.searchVisible && detail.searchRightOfBtn && detail.searchSameRow, detail: detail };
           });
         });
       });
@@ -848,11 +834,11 @@ var checks = {
     helpers.seed(3);
     return wait(420).then(function () {
       var onSession = document.getElementById('dsh-ac-find') !== null;
-      var varsOn = document.documentElement.style.getPropertyValue('--ac-find-right') !== '';
+      var varsOn = document.documentElement.style.getPropertyValue('--ac-find-left') !== '';
       helpers.seed(0);
       return wait(340).then(function () {
         var gone = document.getElementById('dsh-ac-find') === null;
-        var vars = document.documentElement.style.getPropertyValue('--ac-find-right');
+        var vars = document.documentElement.style.getPropertyValue('--ac-find-left');
         helpers.seed(2);
         return wait(380).then(function () {
           var back = document.getElementById('dsh-ac-find') !== null;
@@ -980,12 +966,14 @@ var checks = {
       var padLeft = parseFloat(after.left) || 0;
       var textLeft = row.left + padLeft;
       var gap = textLeft - br.right;
-      var painted = getComputedStyle(pinRowOf(u)).backgroundImage !== 'none';
+      var bg = getComputedStyle(pinRowOf(u)).backgroundImage || '';
+      var painted = bg !== 'none';
+      var outline = bg.indexOf('M16%209V4') >= 0;
       return {
-        ok: br.width > 0 && painted && Math.abs(gotY - rowY) < 2 &&
+        ok: br.width > 0 && painted && outline && Math.abs(gotY - rowY) < 2 &&
             Math.abs(br.width - 14) <= 1 && Math.abs(br.height - 14) <= 1 &&
-            gap >= 3 && gap <= 14 && (br.left - row.left) >= 96,
-        detail: { painted: painted, gotY: gotY, rowY: rowY, w: br.width, h: br.height,
+            gap >= 3 && gap <= 14 && (br.left - row.left) >= 128,
+        detail: { painted: painted, outline: outline, gotY: gotY, rowY: rowY, w: br.width, h: br.height,
                   gap: Math.round(gap * 10) / 10, textLeft: Math.round(textLeft),
                   pinLeft: Math.round(br.left - row.left), padLeft: Math.round(padLeft) }
       };
@@ -1024,7 +1012,8 @@ var checks = {
           ok: br.width > 0 && Math.abs(br.width - 14) <= 1 &&
               br.left >= bbr.left - 0.5 && br.right <= bbr.left + pad + 0.5 &&
               Math.abs((br.top + br.height / 2) - (bbr.top + bbr.height / 2)) <= 3 &&
-              br.top >= bbr.top - 1 && br.bottom <= bbr.top + 40 && pad >= 20,
+              br.top >= bbr.top - 1 && br.bottom <= bbr.top + 40 && pad >= 20 &&
+              String(getComputedStyle(bubble).backgroundImage || '').indexOf('M16%2012V4') >= 0,
           detail: { pad: pad, inset: Math.round(br.left - bbr.left), topInset: Math.round(br.top - bbr.top),
                     w: br.width, h: br.height }
         };
@@ -1578,7 +1567,7 @@ var checks = {
     return wait(420).then(function () {
       var root = document.documentElement;
       function geom() {
-        return ['--ac-find-right', '--ac-find-bottom', '--ac-find-size'].map(function (k) {
+        return ['--ac-find-left', '--ac-find-top', '--ac-find-size'].map(function (k) {
           return root.style.getPropertyValue(k).trim();
         }).join('|');
       }
@@ -1685,7 +1674,9 @@ var checks = {
           if (pad < 20) bad.push(gs[i].id + ':no-room');
         }
       }
-      return { ok: bad.length === 0, detail: { bad: bad.slice(0, 6), turns: gs.length } };
+      var foldedN = document.querySelectorAll('[data-ac-line="1"]').length;
+      if (foldedN === 0) bad.push('no-folded-row');
+      return { ok: bad.length === 0, detail: { bad: bad.slice(0, 6), turns: gs.length, folded: foldedN } };
     });
   },
 

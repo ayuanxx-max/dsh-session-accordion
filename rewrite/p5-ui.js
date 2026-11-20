@@ -239,16 +239,16 @@
       return true;
     }
 
-    /* ---- 🔍 入口：与发送箭头同尺寸、右对齐、贴其上方 6px ---------------- */
+    /* ---- 🔍 入口：与发送箭头同尺寸，钉在会话区左上角（position:fixed，滚动不动） ---- */
     function clearFindGeom() {
       S.findGeom = '';
       try {
         const st = document.documentElement.style;
-        st.removeProperty('--ac-find-right');
-        st.removeProperty('--ac-find-bottom');
+        st.removeProperty('--ac-find-left');
+        st.removeProperty('--ac-find-top');
         st.removeProperty('--ac-find-size');
-        st.removeProperty('--ac-q-right');
-        st.removeProperty('--ac-q-bottom');
+        st.removeProperty('--ac-q-left');
+        st.removeProperty('--ac-q-top');
       } catch (err) { /* 没有就没有 */ }
     }
 
@@ -319,21 +319,27 @@
       try { r = send.getBoundingClientRect(); } catch (err) { r = null; }
       if (r === null) { btn.style.display = 'none'; return; }
       const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      const right = Math.round((window.innerWidth || 0) - r.right);
-      const bottom = Math.round((window.innerHeight || 0) - r.top + 6);
-      const geom = size + ':' + right + ':' + bottom;
+      /* 位置固定在会话区左上角；只跟随滚动容器本身的框（不是内容），滚动时不重算 */
+      let host = null;
+      try { host = chatScrollerFor(S.flow); } catch (err) { host = null; }
+      if (host === null) host = S.flow;
+      let hb = null;
+      try { hb = host === null ? null : host.getBoundingClientRect(); } catch (err) { hb = null; }
+      const left = Math.round(hb === null ? 16 : hb.left + 12);
+      const top = Math.round(hb === null ? 16 : hb.top + 12);
+      const geom = size + ':' + left + ':' + top;
       btn.setAttribute('aria-pressed', S.searchOpen === true ? 'true' : 'false');
       if (geom === S.findGeom) { if (btn.style.display !== 'flex') btn.style.display = 'flex'; return; }
       S.findGeom = geom;
       S.findBase = geom;
-      S.findRight = right;
+      S.findRight = left;
       try {
         const st = document.documentElement.style;
-        st.setProperty('--ac-find-right', right + 'px');
-        st.setProperty('--ac-find-bottom', bottom + 'px');
+        st.setProperty('--ac-find-left', left + 'px');
+        st.setProperty('--ac-find-top', top + 'px');
         st.setProperty('--ac-find-size', size + 'px');
-        st.setProperty('--ac-q-right', (right + size + 8) + 'px');
-        st.setProperty('--ac-q-bottom', bottom + 'px');
+        st.setProperty('--ac-q-left', (left + size + 8) + 'px');
+        st.setProperty('--ac-q-top', top + 'px');
       } catch (err) { /* 只影响外观 */ }
       btn.style.display = 'flex';
     }
@@ -455,7 +461,7 @@
       return true;
     }
 
-    /** 折叠行的钉住热区：left-2..left+24（left 有/无时间戳分别 100/12）；展开钉住行 0..30。 */
+    /** 折叠行的钉住热区：left-2..left+24（left 有/无时间戳分别 132/12，正对 14px 钉子）；展开钉住行 = 气泡左缘 30px 内。 */
     function pinRowAt(row, ev) {
       if (S.cfg.pin !== true) return false;
       if (row.getAttribute(ATTR.pinable) !== '1') return false;
@@ -470,7 +476,7 @@
         const bx = ev.clientX - br.left;
         return bx >= -2 && bx <= 30 && ev.clientY >= br.top && ev.clientY <= br.bottom;
       }
-      const left = row.hasAttribute(ATTR.time) ? 100 : 12;
+      const left = row.hasAttribute(ATTR.time) ? 132 : 12;
       return x >= left - 2 && x <= left + 24;
     }
 

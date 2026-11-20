@@ -216,8 +216,7 @@
         log('info', 'active: turns=' + ids.length + ' expanded=' + String(openId));
       }
       return true;
-          try { schedulePinSync(); } catch (err) { /* 图钉在下一帧跟渲染 */ }
-    }
+        }
 
     let logged = false;
 
@@ -310,8 +309,8 @@
        这里只把槽位值挂成变量，供命中测试与调试读取，不做任何文字测量。 */
     function placePin(user) {
       const stamped = (user.getAttribute(ATTR.time) || '') !== '';
-      styleVar(user, '--ac-pin-x', stamped ? '100px' : '12px');
-      styleVar(user, '--ac-text-x', stamped ? '124px' : '36px');
+      styleVar(user, '--ac-pin-x', stamped ? '132px' : '12px');
+      styleVar(user, '--ac-text-x', stamped ? '156px' : '36px');
     }
 
     function paintPins(flow, gs) {
@@ -341,7 +340,7 @@
     /* ---- 日期吸头：按 stamp 的日期段分组，幂等地插在每段第一行前面 ---- */
     function dayKeyOf(user) {
       const stamp = user.getAttribute(ATTR.time) || '';
-      if (/^\d{2}-\d{2}[ ]/.test(stamp)) return stamp.slice(0, 5);
+      if (/^\d{4}-\d{2}-\d{2}[ ]/.test(stamp)) return stamp.slice(0, 10);
       return stamp === '' ? '' : 'u';
     }
 

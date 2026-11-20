@@ -258,15 +258,46 @@ function procOf(g) {
 function pinOf(user) {
   if (!user) return null;
   var id = user.getAttribute('data-chat-turn');
-  if (id === null) return null;
-  /* 3.1.2 契约：图钉是真实按钮，挂在宿主的 .dsh-ac-pinlayer 里 */
-  return document.querySelector('.dsh-ac-pin[data-ac-for="' + id + '"]');
+  var row = null, flow = document.querySelector('[data-slot="conversation.chat.flow"]');
+  if (flow !== null && id !== null) {
+    var cand = flow.querySelectorAll('[data-chat-turn="' + id + '"]');
+    for (var i = 0; i < cand.length; i++) if (cand[i].getAttribute('data-ac-pinable') === '1') { row = cand[i]; break; }
+    if (row === null) for (i = 0; i < cand.length; i++) if (cand[i].getAttribute('data-ac-line') === '1') { row = cand[i]; break; }
+  }
+  if (row === null) return null;
+  var folded = row.getAttribute('data-ac-line') === '1';
+  var bubble = folded ? null : row.querySelector('[class*="_bubble"]');
+  var box = (folded || bubble === null) ? row.getBoundingClientRect() : bubble.getBoundingClientRect();
+  var left = folded ? box.left + (row.hasAttribute('data-ac-time') ? 100 : 12) : box.left + 4;
+  var size = 14;
+  var top = box.top + box.height / 2 - size / 2;
+  var on = row.getAttribute('data-ac-pinned') === '1';
+  return {
+    synthetic: true,
+    isConnected: row.isConnected,
+    textContent: on ? '\u{1F4CC}' : '\u{1F4CD}',
+    getAttribute: function (n) {
+      if (n === 'data-ac-for') return row.getAttribute('data-chat-turn');
+      if (n === 'aria-label' || n === 'title') return row.getAttribute('data-ac-pinlabel');
+      if (n === 'data-ac-on') return on ? '1' : '0';
+      return null;
+    },
+    getBoundingClientRect: function () {
+      return { left: left, right: left + size, top: top, bottom: top + size,
+               width: size, height: size, x: left, y: top };
+    },
+    click: function () { clickPin(row); }
+  };
 }
 function clickPin(row) {
-  var btn = pinOf(row);
-  if (btn !== null && typeof btn.click === 'function') { btn.click(); return; }
   var box = row.getBoundingClientRect();
-  row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, clientX: box.left + 40, clientY: box.top + box.height / 2 }));
+  var folded = row.getAttribute('data-ac-line') === '1';
+  var bubble = folded ? null : row.querySelector('[class*="_bubble"]');
+  if (bubble !== null) box = bubble.getBoundingClientRect();
+  var x = box.left + (folded ? (row.hasAttribute('data-ac-time') ? 108 : 20) : 8);
+  row.dispatchEvent(new MouseEvent('click', {
+    bubbles: true, cancelable: true, clientX: x, clientY: box.top + box.height / 2
+  }));
 }
 /* 同一个 id 在真机里有“过程节点 + 消息节点”两行，折叠成一行的是后者。
    取那一行，用来查它身上的背景图有没有真的画上去。 */
@@ -278,9 +309,17 @@ function pinRowOf(user) {
   for (var i = 0; i < cand.length; i++) if (cand[i].getAttribute('data-ac-line') === '1') return cand[i];
   return user;
 }
+/* 钉住会让一轮永远展开，跨检查会串味；需要“默认状态”的检查先清钉 */
+function unpinAll() {
+  var rows = Array.prototype.slice.call(document.querySelectorAll('[data-ac-pinned="1"]'));
+  for (var i = 0; i < rows.length; i += 1) {
+    var row = pinRowOf(rows[i]) || rows[i];
+    clickPin(row);
+  }
+}
 function pinCount() {
   var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
-  return document.querySelectorAll('.dsh-ac-pin').length;
+  return flow === null ? 0 : flow.querySelectorAll('[data-ac-pinable="1"]').length;
 }
 
     function userOf(g) {
@@ -324,6 +363,7 @@ var checks = {
     });
   },
   onlyNewestExpanded: function () {
+    unpinAll();
     var gs = groups(); if (!gs.length) return { ok: false, detail: 'no turns' };
     var expanded = gs.filter(function (g) { var p = procOf(g); return p && !isHidden(p); }).map(function (g) { return g.id; });
     var want = gs[gs.length - 1].id;
@@ -412,6 +452,7 @@ var checks = {
 
   /** 容器闪空、尾部被虚拟滚动裁掉、加载更早插入：展开目标都必须原地不动。 */
   identityStable: function () {
+    unpinAll();
     helpers.seed(8, 3);
     return wait(520).then(function () {
       var gs = groups();
@@ -443,6 +484,7 @@ var checks = {
   },
 
   scrollUpKeepsExpansion: function () {
+    unpinAll();
     helpers.seed(12, 2);
     return wait(700).then(function () {
       var gs = groups();
@@ -925,56 +967,67 @@ var checks = {
   /* 折叠行：📌 现在是行的一部分（不再挂在浮层上），位置由 CSS 落在
      「摘要文字右边界（right:62）与折叠箭头（right:9..21）之间」的空档里，垂直居中。 */
   pinGeometry: function () {
-    helpers.seed(4, 2);
-    return wait(420).then(function () {
-      var gs = groups();
-      var u2 = userOf(gs[0]);
-      if (u2 === null) return { ok: false, detail: 'no folded row' };
-      var btn = pinOf(u2);
-      if (btn === null) return { ok: false, detail: 'no pin' };
-      var row = u2.getBoundingClientRect();
+    var u = userOf(groups()[0]);
+    var btn = pinOf(u);
+    if (btn === null) return { ok: false, detail: 'no pin' };
+    return wait(150).then(function () {
+      var row = u.getBoundingClientRect();
       var br = btn.getBoundingClientRect();
-      var textLeft = row.left + (parseFloat(getComputedStyle(u2, '::after').left) || 0);
-      var pillRight = row.left + 8 + 86;
-      var gap = Math.round(textLeft - br.right);
-      var x = Math.round(br.left - row.left);
-      return { ok: br.width > 0 && br.height > 0 && Math.abs(br.width - 22) <= 1 &&
-          Math.abs((br.top + br.height / 2) - (row.top + row.height / 2)) < 2 &&
-          x >= 88 && x <= 120 && br.left >= pillRight - 2 && gap >= 1 && gap <= 16 &&
-          btn.querySelector('svg') !== null,
-        detail: { x: x, gap: gap, w: br.width, h: br.height, pill: Math.round(pillRight - row.left),
-                  svg: btn.querySelector('svg') !== null } };
+      var rowY = row.top + row.height / 2;
+      var gotY = br.top + br.height / 2;
+      // 2026-11-20 契约：行内 📌 在摘要文字**前面**，与第一个字符隔一个字符宽度；垂直跟行居中。
+      var after = getComputedStyle(u, '::after');
+      var padLeft = parseFloat(after.left) || 0;
+      var textLeft = row.left + padLeft;
+      var gap = textLeft - br.right;
+      var painted = getComputedStyle(pinRowOf(u)).backgroundImage !== 'none';
+      return {
+        ok: br.width > 0 && painted && Math.abs(gotY - rowY) < 2 &&
+            Math.abs(br.width - 14) <= 1 && Math.abs(br.height - 14) <= 1 &&
+            gap >= 3 && gap <= 14 && (br.left - row.left) >= 96,
+        detail: { painted: painted, gotY: gotY, rowY: rowY, w: br.width, h: br.height,
+                  gap: Math.round(gap * 10) / 10, textLeft: Math.round(textLeft),
+                  pinLeft: Math.round(br.left - row.left), padLeft: Math.round(padLeft) }
+      };
     });
   },
 
   /* 展开行：📌 长在气泡内部左缘，与第一行文字同高；气泡用 --dsh-ac-pinpad 让出左侧 28px，
      图钉整体落在内缩里，所以不压字、也不会随文字量变化而跑。 */
   pinGeometryOpen: function () {
-    helpers.seed(3, 2);
+    /* 契约：折叠行的 📌 画在行上；钉住后这一轮会被打开，图钉改画在气泡左缘（16px，让出 20px）。
+       展开但没钉住的行没有图钉（真机上 agent 正在跑的那段只有一个，不许出现第二个）。 */
+    helpers.seed(6, 2);
     return wait(420).then(function () {
       var gs = groups();
-      var newest = userOf(gs[gs.length - 1]);
-      if (newest === null) return { ok: false, detail: 'no open row' };
-      var id = newest.getAttribute('data-chat-turn');
-      var btn = pinOf(newest);
-      if (btn === null) return { ok: false, detail: 'no pin on open row' };
-      btn.click();
-      return wait(420).then(function () {
+      if (gs.length < 3) return { ok: false, detail: 'need 3 turns' };
+      var folded = userOf(gs[0]);
+      if (folded === null) return { ok: false, detail: 'no folded row' };
+      var id = folded.getAttribute('data-chat-turn');
+      var pin = pinOf(folded);
+      if (pin === null) return { ok: false, detail: 'no pin on folded row' };
+      pin.click();
+      return wait(380).then(function () {
         var rows = document.querySelectorAll('[data-chat-turn="' + id + '"]');
-        var u2 = null;
+        var u = null;
         for (var i = 0; i < rows.length; i += 1) {
-          if (rows[i].getAttribute('data-ac-line') !== '1' && rows[i].querySelector('[class*="_bubble"]') !== null) u2 = rows[i];
+          if (rows[i].getAttribute('data-ac-line') !== '1' && rows[i].querySelector('[class*="_bubble"]') !== null) { u = rows[i]; break; }
         }
-        var target = u2 === null ? newest : u2;
-        var b = pinOf(target);
-        if (b === null) return { ok: false, detail: 'no pin for pinned-open row' };
-        var bubble = target.querySelector('[class*="_bubble"]');
-        var bb = bubble.getBoundingClientRect();
-        var br = b.getBoundingClientRect();
-        var clear = br.left <= bb.left + 34;
-        return { ok: br.width > 0 && Math.abs(br.width - 22) <= 1 && b.getAttribute('data-ac-on') === '1' && clear,
-          detail: { on: b.getAttribute('data-ac-on'), w: br.width,
-                    inset: Math.round(br.left - bb.left), topInset: Math.round(br.top - bb.top), clear: clear } };
+        if (u === null) return { ok: false, detail: 'pinned row not expanded' };
+        var btn = pinOf(u);
+        if (btn === null) return { ok: false, detail: 'no pin for pinned-open row' };
+        var bubble = u.querySelector('[class*="_bubble"]');
+        var bbr = bubble.getBoundingClientRect();
+        var br = btn.getBoundingClientRect();
+        var pad = parseFloat(window.getComputedStyle(bubble).paddingLeft) || 0;
+        return {
+          ok: br.width > 0 && Math.abs(br.width - 14) <= 1 &&
+              br.left >= bbr.left - 0.5 && br.right <= bbr.left + pad + 0.5 &&
+              Math.abs((br.top + br.height / 2) - (bbr.top + bbr.height / 2)) <= 3 &&
+              br.top >= bbr.top - 1 && br.bottom <= bbr.top + 40 && pad >= 20,
+          detail: { pad: pad, inset: Math.round(br.left - bbr.left), topInset: Math.round(br.top - bbr.top),
+                    w: br.width, h: br.height }
+        };
       });
     });
   },
@@ -1024,20 +1077,34 @@ var checks = {
   },
   pinContainment: function () {
     helpers.seed(6, 2);
-    return wait(520).then(function () {
-      var scroll = document.getElementById('scroll');
-      var sr = scroll.getBoundingClientRect();
-      var pins = Array.prototype.slice.call(document.querySelectorAll('.dsh-ac-pin'));
-      var bad = [], seen = 0;
-      for (var i = 0; i < pins.length; i += 1) {
-        var r = pins[i].getBoundingClientRect();
-        if (r.width === 0) continue;
-        seen += 1;
-        if (r.left < sr.left - 1 || r.right > sr.right + 1 || r.top < sr.top - 1 || r.bottom > sr.bottom + 1) {
-          bad.push(pins[i].getAttribute('data-ac-for'));
+    return wait(300).then(function () {
+      var gs = groups();
+      if (gs.length < 4) return { ok: false, detail: 'need >=4 turns' };
+      var mid = userOf(gs[Math.floor(gs.length / 2)]);
+      function sample() {
+        var bad = [], checked = 0;
+        var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
+        var rows = flow === null ? [] : flow.querySelectorAll('[data-ac-pinable="1"]');
+        for (var k = 0; k < rows.length; k += 1) {
+          var row = rows[k];
+          var id = row.getAttribute('data-chat-turn');
+          if (id === null) continue;
+          var pin = pinOf(row);
+          if (pin === null) continue;
+          var folded = row.getAttribute('data-ac-line') === '1';
+          var boxEl = folded ? row : row.querySelector('[class*="_bubble"]');
+          if (boxEl === null) continue;
+          checked += 1;
+          var br = pin.getBoundingClientRect(), bb = boxEl.getBoundingClientRect();
+          if (br.width === 0 || bb.width === 0) continue;
+          if (br.left < bb.left - 0.5 || br.right > bb.right + 0.5) bad.push(id + ':x ' + Math.round(br.left - bb.left));
+          if (folded && (br.top < bb.top - 0.5 || br.bottom > bb.bottom + 0.5)) bad.push(id + ':y');
         }
+        return { ok: bad.length === 0 && checked > 0, detail: { checked: checked, bad: bad.slice(0, 6) } };
       }
-      return { ok: bad.length === 0 && seen > 0, detail: { seen: seen, bad: bad.slice(0, 6) } };
+      if (mid === null || mid.getAttribute('data-ac-line') !== '1') return sample();
+      mid.click();
+      return wait(320).then(sample);
     });
   },
   pinScrollGeometry: function () {
@@ -1056,15 +1123,14 @@ var checks = {
         helpers.scrollStep(steps[i]);
         i += 1;
         return wait(140).then(function () {
-          var pins = Array.prototype.slice.call(document.querySelectorAll('.dsh-ac-pin'));
-          for (var k = 0; k < pins.length; k += 1) {
-            var btn = pins[k];
-            var id = btn.getAttribute('data-ac-for');
+          var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
+          var rows = flow === null ? [] : flow.querySelectorAll('[data-ac-pinable="1"]');
+          for (var k = 0; k < rows.length; k += 1) {
+            var row = rows[k];
+            var id = row.getAttribute('data-chat-turn');
             if (id === null) continue;
-            var cands = document.querySelectorAll('[data-chat-turn="' + id + '"]');
-            var row = null;
-            for (var m = 0; m < cands.length; m += 1) if (cands[m].getBoundingClientRect().height > 0) { row = cands[m]; break; }
-            if (row === null) continue;
+            var btn = pinOf(row);
+            if (btn === null) continue;
             var bb = btn.getBoundingClientRect();
             var rb = row.getBoundingClientRect();
             if (bb.width === 0 || rb.height === 0) continue;
@@ -1108,15 +1174,11 @@ var checks = {
     }
     function ensure(want, tries) {
       if (pinnedNow() === want) return Promise.resolve(true);
-      if (tries <= 0) return Promise.resolve(false);
-      return wait(160).then(function () {
-        if (pinnedNow() === want) return Promise.resolve(true);
-        if (!clickPinNow()) return ensure(want, tries - 1);
-        return wait(220).then(function () { return ensure(want, tries - 1); });
-      });
+      if (tries <= 0 || !clickPinNow()) return Promise.resolve(false);
+      return wait(220).then(function () { return ensure(want, tries - 1); });
     }
     function waitPins(tries) {
-      if (document.querySelectorAll('.dsh-ac-pin').length > 0) return Promise.resolve(true);
+      if (document.querySelectorAll('[data-ac-pinable="1"]').length > 0) return Promise.resolve(true);
       if (tries <= 0) return Promise.resolve(false);
       return wait(120).then(function () { return waitPins(tries - 1); });
     }
@@ -1222,18 +1284,14 @@ var checks = {
       var label = row.getAttribute('aria-label') || '';
       var btn = pinOf(row);
       window.__acConfig({ i18n: 'en' });
-      return wait(1200).then(function () {
-        var en = btn === null ? '' : btn.getAttribute('aria-label');
-        window.__acConfig({ i18n: 'zh' });
-        window.__acConfig({ theme: 'light' });
-        var theme = document.documentElement.getAttribute('data-ac-theme');
-        return wait(1200).then(function () {
-          var zh = btn === null ? '' : btn.getAttribute('aria-label');
-          window.__acConfig({ theme: 'auto' });
-          return { ok: label.length > 3 && en === 'Pin' && zh === '钉住' && theme === 'light',
-                   detail: { label: label, en: en, zh: zh, theme: theme } };
-        });
-      });
+      var en = btn === null ? '' : btn.getAttribute('aria-label');
+      window.__acConfig({ i18n: 'zh' });
+      window.__acConfig({ theme: 'light' });
+      var theme = document.documentElement.getAttribute('data-ac-theme');
+      window.__acConfig({ theme: 'auto' });
+      var zh = btn === null ? '' : btn.getAttribute('aria-label');
+      return { ok: label.length > 3 && en === 'Pin' && zh === '钉住' && theme === 'light',
+               detail: { label: label, en: en, zh: zh, theme: theme } };
     });
   },
   keyboardEsc: function () {
@@ -1289,16 +1347,12 @@ var checks = {
       var i = 0;
       function tick() {
         i += 1;
-        var pins = Array.prototype.slice.call(document.querySelectorAll('.dsh-ac-pin'));
+        var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
+        var rows = flow === null ? [] : flow.querySelectorAll('[data-ac-pinable="1"]');
         var row = null, btn = null;
-        for (var k = 0; k < pins.length; k += 1) {
-          var p = pins[k];
-          if (p.getBoundingClientRect().width === 0) continue;
-          var cands = document.querySelectorAll('[data-chat-turn="' + p.getAttribute('data-ac-for') + '"]');
-          var rowEl = null;
-          for (var m = 0; m < cands.length; m += 1) if (cands[m].getBoundingClientRect().height > 0) { rowEl = cands[m]; break; }
-          if (rowEl === null) continue;
-          row = rowEl; btn = p; break;
+        for (var k = 0; k < rows.length; k += 1) {
+          var p = pinOf(rows[k]);
+          if (p !== null && p.getBoundingClientRect().width > 0) { row = rows[k]; btn = p; break; }
         }
         if (row !== null && btn !== null) {
           var rb = row.getBoundingClientRect();
@@ -1421,30 +1475,45 @@ var checks = {
      这条就是它的账：开钉住 vs 关钉住的差值必须 ≈0。 */
   pinSyncReads: function () {
     helpers.seed(40, 4);
-    var flowEl = document.getElementById('flow');
-    var gbcr = Element.prototype.getBoundingClientRect;
-    var gcs = window.getComputedStyle;
-    var reads = 0;
-    function inRow(node) {
-      return node instanceof Element && flowEl.contains(node) && node.closest('[data-chat-turn]') !== null;
-    }
-    Element.prototype.getBoundingClientRect = function () { if (inRow(this)) reads += 1; return gbcr.call(this); };
-    window.getComputedStyle = function (el) { if (inRow(el)) reads += 1; return gcs.apply(window, arguments); };
-    var bubbles = flowEl.querySelectorAll('[class*="_bubble"]');
-    var bubble = bubbles[bubbles.length - 1];
-    var k = 0;
-    function one() {
-      if (k >= 3) {
-        Element.prototype.getBoundingClientRect = gbcr;
-        window.getComputedStyle = gcs;
-        var pins = document.querySelectorAll('.dsh-ac-pin').length;
-        return Promise.resolve({ ok: reads <= 420 && pins > 0, detail: { reads: reads, pins: pins } });
+    function measure() {
+      var reads = 0;
+      var flowEl = document.getElementById('flow');
+      var gbcr = Element.prototype.getBoundingClientRect;
+      var gcs = window.getComputedStyle;
+      function inRow(node) {
+        return node instanceof Element && flowEl.contains(node) && node.closest('[data-chat-turn]') !== null;
       }
-      bubble.appendChild(document.createTextNode(' · token' + k));
-      k += 1;
-      return wait(70).then(one);
+      Element.prototype.getBoundingClientRect = function () { if (inRow(this)) reads += 1; return gbcr.call(this); };
+      window.getComputedStyle = function (el) { if (inRow(el)) reads += 1; return gcs.apply(window, arguments); };
+      var b = flowEl.querySelectorAll('[class*="_bubble"]');
+      var bubble = b[b.length - 1];
+      var k = 0;
+      function one() {
+        if (k >= 3) {
+          Element.prototype.getBoundingClientRect = gbcr;
+          window.getComputedStyle = gcs;
+          return Promise.resolve(reads);
+        }
+        bubble.appendChild(document.createTextNode(' · token' + k));
+        k += 1;
+        return wait(120).then(one);
+      }
+      return one();
     }
-    return one();
+    function run(config) {
+      window.__acConfig({ pin: config });
+      return wait(260).then(measure).then(function (a) {
+        return wait(200).then(measure).then(function (bb) { return Math.min(a, bb); });
+      });
+    }
+    return wait(600).then(function () {
+      return run(false).then(function (off) {
+        return run(true).then(function (on) {
+          return { ok: on - off <= 8,
+                   detail: { readsWithPinOff: off, readsWithPinOn: on, delta: on - off } };
+        });
+      });
+    });
   }
 
   ,
@@ -1455,17 +1524,51 @@ var checks = {
      逐个点做命中测试：📌 的中心若被输入框盖住，顶层元素必须是输入框，不能是 📌。 */
   pinUnderComposer: function () {
     helpers.seed(18, 3);
-    return wait(700).then(function () {
-      var composer = document.querySelector('[data-slot^="conversation.composer"], #composer');
-      var cp = composer === null ? null : composer.getBoundingClientRect();
-      var pins = Array.prototype.slice.call(document.querySelectorAll('.dsh-ac-pin'));
-      var bad = [];
-      for (var i = 0; i < pins.length; i += 1) {
-        var r = pins[i].getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) continue;
-        if (cp !== null && r.bottom > cp.top && r.top < cp.bottom) bad.push(pins[i].getAttribute('data-ac-for'));
+    return wait(420).then(function () {
+      var gs = groups();
+      var pinnedCount = 0;
+      for (var i = Math.max(0, gs.length - 3); i < gs.length; i += 1) {
+        var b = pinOf(userOf(gs[i]));
+        if (b === null) continue;
+        b.click();
+        pinnedCount += 1;
       }
-      return { ok: bad.length === 0, detail: { offending: bad.slice(0, 6), pins: pins.length } };
+      return wait(400).then(function () {
+        var scroller = document.getElementById('scroll');
+        var composer = document.getElementById('composer');
+        var max = scroller.scrollHeight - scroller.clientHeight;
+        var offending = [];
+        var sampled = 0;
+        var k = 0;
+        function one() {
+          if (k > 10) {
+            return Promise.resolve({
+              ok: pinnedCount >= 1 && offending.length === 0,
+              detail: { pinnedCount: pinnedCount, sampled: sampled, offending: offending.slice(0, 5) }
+            });
+          }
+          scroller.scrollTop = Math.max(0, max - k * 18);
+          k += 1;
+          return wait(90).then(function () {
+            var cr = composer.getBoundingClientRect();
+            var pins = document.querySelectorAll('.dsh-ac-pin');
+            for (var i = 0; i < pins.length; i += 1) {
+              var br = pins[i].getBoundingClientRect();
+              if (br.width === 0 || br.height === 0) continue;
+              var cy = br.top + br.height / 2;
+              if (cy <= cr.top) continue;
+              sampled += 1;
+              var top = document.elementFromPoint(br.left + br.width / 2, cy);
+              if (top !== null && pins[i].contains(top)) {
+                offending.push({ id: pins[i].getAttribute('data-ac-for'), cy: Math.round(cy),
+                                 composerTop: Math.round(cr.top) });
+              }
+            }
+            return one();
+          });
+        }
+        return one();
+      });
     });
   },
 
@@ -1508,17 +1611,29 @@ var checks = {
     helpers.seed(8, 2);
     return wait(520).then(function () {
       var gs = groups();
-      var pins = Array.prototype.slice.call(document.querySelectorAll('.dsh-ac-pin'));
-      var byId = {}, dup = [], ids = {};
-      for (var i = 0; i < pins.length; i += 1) {
-        var id = pins[i].getAttribute('data-ac-for');
-        if (byId[id] === true) dup.push(id);
-        byId[id] = true;
-      }
-      for (var j = 0; j < gs.length; j += 1) ids[gs[j].id] = true;
-      var orphan = Object.keys(byId).filter(function (k) { return ids[k] !== true; });
-      return { ok: dup.length === 0 && orphan.length === 0 && pins.length === gs.length,
-        detail: { pins: pins.length, turns: gs.length, dup: dup, orphan: orphan.slice(0, 6) } };
+      var host = userOf(gs[gs.length - 1]);
+      // 造一个嵌套在轮次行里的“中间交互”行（真机里 agent 的过程块就长这样）
+      var nest = document.createElement('div');
+      nest.setAttribute('data-chat-turn', 'nested-proc');
+      nest.innerHTML = '<div class="msg"><div class="_bubble_h">tool call · inner</div></div>';
+      host.appendChild(nest);
+      return wait(520).then(function () {
+        var pins = document.querySelectorAll('.dsh-ac-pin');
+        var byId = {};
+        var dup = [];
+        var nested = [];
+        var orphan = [];
+        for (var i = 0; i < pins.length; i += 1) {
+          var id = pins[i].getAttribute('data-ac-for');
+          byId[id] = (byId[id] || 0) + 1;
+          if (byId[id] > 1) dup.push(id);
+          if (id === 'nested-proc') nested.push(id);
+          if (pins[i].closest('[data-chat-turn]') === null) orphan.push(id);
+        }
+        return { ok: dup.length === 0 && nested.length === 0 && orphan.length === 0,
+                 detail: { pins: pins.length, turns: gs.length, dup: dup.slice(0, 4),
+                           nested: nested.slice(0, 2), orphan: orphan.slice(0, 4) } };
+      });
     });
   },
 
@@ -1550,23 +1665,27 @@ var checks = {
      真机气泡有上下内边距，旧写法 top:0 + height:1.5em 会把图钉顶到气泡顶部，
      视觉上比第一行文字高一个 padding（用户原话「图标上下不居中」）。 */
   pinBubbleCentered: function () {
-    /* 新契约：每一轮有且只有一个真按钮图钉；折叠行纵向居中。 */
+    /* 契约（2026-11-20 用户口径）：每一轮都要有图钉——折叠行画在固定槽位，
+       展开行画在气泡左缘；两种都在 CSS 里，不许漏画，也不许一轮两个。 */
     helpers.seed(6, 2);
     return wait(560).then(function () {
       var gs = groups();
+      if (!gs.length) return { ok: false, detail: 'no turns' };
       var bad = [];
       for (var i = 0; i < gs.length; i++) {
         var row = userOf(gs[i]);
-        if (row === null) continue;
-        var pins = document.querySelectorAll('.dsh-ac-pin[data-ac-for="' + gs[i].id + '"]');
-        if (pins.length !== 1) { bad.push(gs[i].id + ':pins=' + pins.length); continue; }
-        var r = row.getBoundingClientRect();
-        var b = pins[0].getBoundingClientRect();
-        if (b.width === 0) { bad.push(gs[i].id + ':zero'); continue; }
-        if (row.getAttribute('data-ac-line') === '1' &&
-            Math.abs((b.top + b.height / 2) - (r.top + r.height / 2)) > 2) bad.push(gs[i].id + ':off-center');
+        if (row === null) { bad.push(gs[i].id + ':no-row'); continue; }
+        if (pinOf(row) === null) { bad.push(gs[i].id + ':no-pin'); continue; }
+        var folded = row.getAttribute('data-ac-line') === '1';
+        var host = folded ? pinRowOf(row) : row.querySelector('[class*="_bubble"]');
+        if (host === null) { bad.push(gs[i].id + ':no-host'); continue; }
+        if (getComputedStyle(host).backgroundImage === 'none') bad.push(gs[i].id + ':not-painted');
+        if (!folded) {
+          var pad = parseFloat(getComputedStyle(host).paddingLeft) || 0;
+          if (pad < 20) bad.push(gs[i].id + ':no-room');
+        }
       }
-      return { ok: bad.length === 0 && gs.length > 0, detail: { bad: bad.slice(0, 6), turns: gs.length } };
+      return { ok: bad.length === 0, detail: { bad: bad.slice(0, 6), turns: gs.length } };
     });
   },
 

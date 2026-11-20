@@ -306,17 +306,12 @@
       } catch (err) { /* ignore */ }
       return text.length * 7;
     }
+    /* 图钉是背景图，槽位写死在 CSS 里：有时间戳 100px、无时间戳 12px。
+       这里只把槽位值挂成变量，供命中测试与调试读取，不做任何文字测量。 */
     function placePin(user) {
-      const stamp = user.getAttribute(ATTR.time) || '';
-      const base = 20;
-      if (stamp === '') {
-        styleVar(user, '--ac-pin-x', base + 'px');
-        styleVar(user, '--ac-text-x', (base + 22) + 'px');
-        return;
-      }
-      const x = Math.round(base + textWidth(user, stamp) + 10);
-      styleVar(user, '--ac-pin-x', x + 'px');
-      styleVar(user, '--ac-text-x', (x + 22) + 'px');
+      const stamped = (user.getAttribute(ATTR.time) || '') !== '';
+      styleVar(user, '--ac-pin-x', stamped ? '100px' : '12px');
+      styleVar(user, '--ac-text-x', stamped ? '124px' : '36px');
     }
 
     function paintPins(flow, gs) {

@@ -5,6 +5,11 @@
     /* 折叠行视觉参照 3.1.2：时间胶囊 86px 固定宽 -> 图钉固定槽位 -> 摘要自 124px 起 */
     const CHEVRON = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2712%27%20height=%2712%27%20viewBox=%270%200%2024%2024%27%20fill=%27none%27%20stroke=%27%23909090%27%20stroke-width=%272%27%20stroke-linecap=%27round%27%20stroke-linejoin=%27round%27%3E%3Cpolyline%20points=%279%206%2015%2012%209%2018%27/%3E%3C/svg%3E")';
 
+    /* 图钉：和 3.1.2 一样画成背景图，位置固定，不做任何逐行测量 */
+    const PIN_GREY = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%239aa0a6%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
+    const PIN_RED = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%23e5484d%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
+    const PIN_BLUE = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%232f6bff%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
+
     const CSS = [
       '#' + STYLE_ID + '-live{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;',
       'overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}',
@@ -16,8 +21,10 @@
       'overflow:hidden!important;white-space:nowrap!important;height:32px!important;max-height:32px!important;',
       'margin:2px 2px 6px!important;padding:0 34px 0 0!important;border-left:3px solid transparent!important;',
       'border-radius:10px!important;background-color:rgba(127,127,127,.10)!important;',
-      'background-image:' + CHEVRON + '!important;background-repeat:no-repeat!important;',
-      'background-position:right 9px 50%!important;background-size:12px 12px!important;',
+      'background-image:' + PIN_GREY + ',' + CHEVRON + '!important;',
+      'background-repeat:no-repeat,no-repeat!important;',
+      'background-position:100px 50%,calc(100% - 21px) 50%!important;',
+      'background-size:14px 14px,12px 12px!important;',
       'box-shadow:none!important;outline:none!important;cursor:pointer!important;',
       'color:var(--dsw-alias-label-secondary,#6b6b6b)!important;font:inherit!important;text-align:left!important;',
       'transition:background-color .12s ease,box-shadow .12s ease!important}',
@@ -32,24 +39,23 @@
       '[data-ac-line="1"]::after{content:attr(data-ac-text);position:absolute;left:124px;right:34px;top:50%;',
       'transform:translateY(-50%);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;',
       'font-weight:500;color:var(--dsw-alias-label-primary,#2f2f2f);pointer-events:none}',
-      '[data-ac-line="1"]:not([data-ac-time])::after{left:34px}',
+      '[data-ac-line="1"]:not([data-ac-time])::after{left:36px}',
+      '[data-ac-line="1"]:not([data-ac-time]){background-position:12px 50%,calc(100% - 21px) 50%!important}',
 
       '[data-ac-line="0"]{background:none!important}',
 
-      '[data-ac-line="1"]:hover{background-color:rgba(127,127,127,.16)!important}',
+      '[data-ac-line="1"]:hover{background-color:rgba(127,127,127,.16)!important;',
+      'background-image:' + PIN_RED + ',' + CHEVRON + '!important}',
+      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_BLUE + ',' + CHEVRON + '!important}',
+      '[data-ac-line="1"][data-ac-pinned="1"]:hover{background-image:' + PIN_RED + ',' + CHEVRON + '!important}',
 
       '[data-ac-pinned="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)!important}',
+      '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
+      'background-repeat:no-repeat!important;background-position:left 4px center!important;',
+      'background-size:14px 14px!important;padding-left:24px!important}',
+      '[data-ac-pinable="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_RED + '!important}',
+      '[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_BLUE + '!important}',
       '[data-ac-pinned="1"][data-ac-line="1"]{background-color:rgba(111,140,255,.12)!important;cursor:pointer}',
-
-      '.dsh-ac-pinlayer{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none;z-index:60}',
-      '.dsh-ac-pin{position:absolute;left:0;top:0;width:22px;height:22px;margin:0;padding:0;border:0;',
-      'transform:translate(-50%,-50%);display:inline-flex;align-items:center;justify-content:center;',
-      'font-size:13px;line-height:1;cursor:pointer;opacity:.55;background:transparent;color:var(--dsw-alias-label-tertiary,#9aa0a6);',
-      'border-radius:6px;pointer-events:auto;transition:opacity .12s ease,background-color .12s ease,color .12s ease}',
-      '.dsh-ac-pin svg{display:block;width:14px;height:14px}',
-      '.dsh-ac-pin[data-ac-hot="1"],.dsh-ac-pin:hover{opacity:1;background:rgba(229,72,77,.16);color:#e5484d}',
-      '.dsh-ac-pin[data-ac-on="1"]{opacity:1;color:var(--dsw-alias-brand-primary,#2f6bff)}',
-      '.dsh-ac-pin[data-ac-on="1"]:hover,.dsh-ac-pin[data-ac-on="1"][data-ac-hot="1"]{background:rgba(229,72,77,.16);color:#e5484d}',
 
       /* 新轮淡入 */
       '@keyframes dsh-ac-fade{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}',

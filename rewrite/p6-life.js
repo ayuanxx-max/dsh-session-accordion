@@ -349,8 +349,8 @@
       S.prependAt = 0;
       S.motionAt = 0;
       S.quietUntil = 0;
-      S.keep = null;
-      S.keepTimer = 0;
+      S.shell = null;
+      S.lastScrollTop = 0;
       S.lastIdleSig = '';
       S.lastDaySig = '';
       S.lastForkSig = '';

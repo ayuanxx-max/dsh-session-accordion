@@ -10,3 +10,5 @@ reports/
 .signoff/
 # 3.1.2 行为参照（git show v3.1.2:client.js 导出，仅本地比对）
 ref/
+# CodeGate 生成物
+.review/

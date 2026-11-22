@@ -106,6 +106,7 @@
       try {
         if (Math.abs(want - scroller.scrollTop) >= 1) {
           scroller.scrollTop = want;
+          S.selfTop = scroller.scrollTop;   /* 位置标记：下一次 scroll 若是这个值就是插件自己写的 */
           DBG.counters.jump += 1;
         }
       } catch (err) {
@@ -113,26 +114,17 @@
       }
     }
 
-    /* 加载更早之后，应用在下一帧还会自己写 scrollTop（尾巴跟随到底）；
-       在 prependWindow 内把视口拉回「加载前看到的那个轮次」，用户一动就交还控制权。 */
-    function keepAnchor(anchor) {
+    /* 加载更早之后，应用还会自己写 scrollTop（尾巴跟随到底、或折叠后钳位）。
+       这里只布一个被动观测窗，不主动写：等 onScroll 报出「非本插件造成的大位移」才校正一次。 */
+    function armShell(anchor) {
       if (anchor === null || anchor.scroller === null) return;
-      S.keep = { a: anchor, until: Date.now() + T.prependWindow, n: 0 };
-      if (S.keepTimer !== 0) return;
-      S.keepTimer = setTimeout(keepTick, 50);
-    }
-
-    function keepTick() {
-      S.keepTimer = 0;
-      const keep = S.keep;
-      if (keep === null || !S.started || S.disposed) { S.keep = null; return; }
-      if (Date.now() > keep.until || keep.n >= 12 || Date.now() - S.userScrollAt < 200) {
-        S.keep = null;
-        return;
-      }
-      if (!appMotionActive(keep.a.scroller)) settleAnchor(keep.a);
-      keep.n += 1;
-      S.keepTimer = setTimeout(keepTick, 60);
+      /* at：布窗时刻。「用户意图」只认 at 之后的滚动，避免把「滚轮上翻之后才到的批次」当用户滚动 */
+      S.shell = {
+        a: anchor,
+        until: Date.now() + T.prependWindow,
+        at: Date.now(),
+        expect: anchor.scroller.scrollTop,   /* 布窗时的落点：向下漂移从这里算 */
+      };
     }
 
     function appMotionActive(scroller) {
@@ -224,18 +216,16 @@
 
       DBG.counters.pass += 1;
       STATS.passes += 1;
-      /* 每趟都抓锚点：真正改变视口上方高度的那一趟未必是报 prepend 的那一趟
-         （动效门托着不画时，折叠会晚一趟才发生），只认 prepend 会漏掉关键一趟。 */
-      const anchor = captureAnchor(flow, scroller);
+      /* 只在报 prepend 的这趟抓锚点（既有契约：滚动期间的普通渲染趟不写 scrollTop）。
+         应用随后自己跳底由 onScroll 的跳变检测兜住。 */
+      const anchor = prepended ? captureAnchor(flow, scroller) : null;
 
       S.applyDepth += 1;
       try {
         paint(flow, gs, openId);
         if (anchor !== null) {
           settleAnchor(anchor);
-          let grew = true;
-          try { grew = Math.abs(scroller.scrollHeight - anchor.height) > 8; } catch (err) { grew = true; }
-          if (prepended === true || grew) keepAnchor(anchor);
+          armShell(anchor);
         }
       } catch (err) {
         log('warn', 'apply failed', err);

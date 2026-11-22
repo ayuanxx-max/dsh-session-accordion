@@ -1726,18 +1726,50 @@ var checks = {
       sc.dispatchEvent(new Event('scroll'));
       return wait(80).then(function () {
         var y0 = marker.getBoundingClientRect().top;
+        /* 真实路径：滚轮上翻触发加载更早，更早批次随后到达 */
+        sc.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
         var older = [
           buildTurn('ob-a', '更早 A', '2026-10-18 09:00', 3),
           buildTurn('ob-b', '更早 B', '2026-10-18 09:20', 3)
         ];
         for (var i = older.length - 1; i >= 0; i -= 1) flow.insertBefore(older[i], flow.firstChild);
-        return wait(140).then(function () {
-          sc.scrollTop = sc.scrollHeight;          /* 应用自己跳到底 */
+        return wait(16).then(function () {
+          /* 应用在下一帧就写 scrollTop（比任何时间窗掩码都更快） */
+          sc.scrollTop = sc.scrollHeight;
           return wait(900).then(function () {
             var y1 = marker.getBoundingClientRect().top;
-            var atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 6;
+            var gap = sc.scrollHeight - sc.scrollTop - sc.clientHeight;
             var d = Math.round(Math.abs(y1 - y0));
-            return { ok: d <= 8 && !atBottom, detail: { y0: Math.round(y0), y1: Math.round(y1), drift: d, atBottom: atBottom } };
+            var farEnough = gap >= Math.min(200, Math.round(sc.clientHeight * 0.5));
+            return { ok: d <= 2 && farEnough,
+                     detail: { y0: Math.round(y0), y1: Math.round(y1), drift: d, gapToBottom: Math.round(gap) } };
+          });
+        });
+      });
+    });
+  },
+
+  /* 窗口内用户自己滚动（含滚轮后的一屏内位移）不得被拽回：只在「一屏以上」才认为是应用跳变 */
+  noPullBackOnUserScroll: function () {
+    helpers.seed(16, 3);
+    return wait(560).then(function () {
+      var sc = document.getElementById('scroll');
+      var gs = groups();
+      var marker = userOf(gs[8]);
+      sc.scrollTop = Math.max(0, marker.offsetTop - 40);
+      sc.dispatchEvent(new Event('scroll'));
+      return wait(80).then(function () {
+        var older = [buildTurn('np-a', '更早 A', '2026-10-15 09:00', 3)];
+        for (var i = older.length - 1; i >= 0; i -= 1) flow.insertBefore(older[i], flow.firstChild);
+        return wait(60).then(function () {
+          sc.dispatchEvent(new WheelEvent('wheel', { deltaY: 300, bubbles: true }));
+          /* 目标位置要按当前可滚范围钳位：内容不够时 150px 可能根本滚不到 */
+          var want = Math.min(sc.scrollHeight - sc.clientHeight, sc.scrollTop + 150);
+          sc.scrollTop = want;
+          sc.dispatchEvent(new Event('scroll'));
+          return wait(320).then(function () {
+            var moved = Math.round(Math.abs(sc.scrollTop - want));
+            return { ok: moved <= 2, detail: { drifted: moved, want: Math.round(want), now: Math.round(sc.scrollTop) } };
           });
         });
       });

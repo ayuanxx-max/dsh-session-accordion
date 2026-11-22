@@ -111,9 +111,10 @@ window.__ModuleLoader__.load({
       searchReturn: null,
       /* 滚动 */
       quietUntil: 0,
-      keep: null,
-      keepTimer: 0,
-      userScrollAt: 0,
+      shell: null,
+      intentAt: 0,
+      selfTop: -1,
+      lastScrollTop: 0,
       host: null,
       hostBound: false,
       adoptAt: 0,
@@ -915,6 +916,7 @@ window.__ModuleLoader__.load({
       try {
         if (Math.abs(want - scroller.scrollTop) >= 1) {
           scroller.scrollTop = want;
+          S.selfTop = scroller.scrollTop;   /* 位置标记：下一次 scroll 若是这个值就是插件自己写的 */
           DBG.counters.jump += 1;
         }
       } catch (err) {
@@ -922,26 +924,17 @@ window.__ModuleLoader__.load({
       }
     }
 
-    /* 加载更早之后，应用在下一帧还会自己写 scrollTop（尾巴跟随到底）；
-       在 prependWindow 内把视口拉回「加载前看到的那个轮次」，用户一动就交还控制权。 */
-    function keepAnchor(anchor) {
+    /* 加载更早之后，应用还会自己写 scrollTop（尾巴跟随到底、或折叠后钳位）。
+       这里只布一个被动观测窗，不主动写：等 onScroll 报出「非本插件造成的大位移」才校正一次。 */
+    function armShell(anchor) {
       if (anchor === null || anchor.scroller === null) return;
-      S.keep = { a: anchor, until: Date.now() + T.prependWindow, n: 0 };
-      if (S.keepTimer !== 0) return;
-      S.keepTimer = setTimeout(keepTick, 50);
-    }
-
-    function keepTick() {
-      S.keepTimer = 0;
-      const keep = S.keep;
-      if (keep === null || !S.started || S.disposed) { S.keep = null; return; }
-      if (Date.now() > keep.until || keep.n >= 12 || Date.now() - S.userScrollAt < 200) {
-        S.keep = null;
-        return;
-      }
-      if (!appMotionActive(keep.a.scroller)) settleAnchor(keep.a);
-      keep.n += 1;
-      S.keepTimer = setTimeout(keepTick, 60);
+      /* at：布窗时刻。「用户意图」只认 at 之后的滚动，避免把「滚轮上翻之后才到的批次」当用户滚动 */
+      S.shell = {
+        a: anchor,
+        until: Date.now() + T.prependWindow,
+        at: Date.now(),
+        expect: anchor.scroller.scrollTop,   /* 布窗时的落点：向下漂移从这里算 */
+      };
     }
 
     function appMotionActive(scroller) {
@@ -1033,18 +1026,16 @@ window.__ModuleLoader__.load({
 
       DBG.counters.pass += 1;
       STATS.passes += 1;
-      /* 每趟都抓锚点：真正改变视口上方高度的那一趟未必是报 prepend 的那一趟
-         （动效门托着不画时，折叠会晚一趟才发生），只认 prepend 会漏掉关键一趟。 */
-      const anchor = captureAnchor(flow, scroller);
+      /* 只在报 prepend 的这趟抓锚点（既有契约：滚动期间的普通渲染趟不写 scrollTop）。
+         应用随后自己跳底由 onScroll 的跳变检测兜住。 */
+      const anchor = prepended ? captureAnchor(flow, scroller) : null;
 
       S.applyDepth += 1;
       try {
         paint(flow, gs, openId);
         if (anchor !== null) {
           settleAnchor(anchor);
-          let grew = true;
-          try { grew = Math.abs(scroller.scrollHeight - anchor.height) > 8; } catch (err) { grew = true; }
-          if (prepended === true || grew) keepAnchor(anchor);
+          armShell(anchor);
         }
       } catch (err) {
         log('warn', 'apply failed', err);
@@ -1868,7 +1859,7 @@ window.__ModuleLoader__.load({
 
     /* ---- 滚动：只记静默窗口，不改任何高度 ----------------------------- */
     function onScrollIntent() {
-      S.userScrollAt = Date.now();
+      S.intentAt = Date.now();
       DBG.counters.wheel += 1;
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();
@@ -1876,6 +1867,27 @@ window.__ModuleLoader__.load({
     }
 
     function onScroll() {
+      const nowMs = Date.now();
+      const shellScroller = S.host;
+      if (shellScroller !== null && shellScroller !== undefined) {
+        const top = shellScroller.scrollTop;
+        if (S.selfTop >= 0 && Math.abs(top - S.selfTop) <= 1) {
+          S.selfTop = -1;                        /* 这次 scroll 是插件自己写的 */
+        } else {
+          S.selfTop = -1;
+          const shell = S.shell;
+          /* 判据 = 「向下漂移」：相对布窗时的落点向下超过 200px。
+             应用尾巴跟随/折叠钳位都是向下跳；用户上翻是向上（负漂移），永远不会被这条命中。
+             用户在窗口内向下滚超过 200px 才可能被拽回一次，且 wheel/touch 250ms 内还让位。 */
+          const drift = shell === null ? 0 : top - shell.expect;
+          const userMoved = shell !== null && S.intentAt > shell.at && nowMs - S.intentAt < 250;
+          if (shell !== null && nowMs < shell.until && drift > 200 && !userMoved) {
+            S.shell = null;                      /* 只校正一次，避免与应用互斗 */
+            settleAnchor(shell.a);
+          }
+        }
+        S.lastScrollTop = shellScroller.scrollTop;
+      }
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();
       adoptScroller(false);
@@ -2261,8 +2273,8 @@ window.__ModuleLoader__.load({
       S.prependAt = 0;
       S.motionAt = 0;
       S.quietUntil = 0;
-      S.keep = null;
-      S.keepTimer = 0;
+      S.shell = null;
+      S.lastScrollTop = 0;
       S.lastIdleSig = '';
       S.lastDaySig = '';
       S.lastForkSig = '';

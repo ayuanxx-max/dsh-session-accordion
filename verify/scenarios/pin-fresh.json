@@ -50,6 +50,10 @@
     {
       "name": "older-app-bottom-jump",
       "js": "window.__check.olderAppBottomJump()"
+    },
+    {
+      "name": "no-pullback-on-user-scroll",
+      "js": "window.__check.noPullBackOnUserScroll()"
     }
   ]
 }

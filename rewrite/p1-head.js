@@ -111,9 +111,10 @@ window.__ModuleLoader__.load({
       searchReturn: null,
       /* 滚动 */
       quietUntil: 0,
-      keep: null,
-      keepTimer: 0,
-      userScrollAt: 0,
+      shell: null,
+      intentAt: 0,
+      selfTop: -1,
+      lastScrollTop: 0,
       host: null,
       hostBound: false,
       adoptAt: 0,

@@ -614,7 +614,7 @@
 
     /* ---- 滚动：只记静默窗口，不改任何高度 ----------------------------- */
     function onScrollIntent() {
-      S.userScrollAt = Date.now();
+      S.intentAt = Date.now();
       DBG.counters.wheel += 1;
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();
@@ -622,6 +622,27 @@
     }
 
     function onScroll() {
+      const nowMs = Date.now();
+      const shellScroller = S.host;
+      if (shellScroller !== null && shellScroller !== undefined) {
+        const top = shellScroller.scrollTop;
+        if (S.selfTop >= 0 && Math.abs(top - S.selfTop) <= 1) {
+          S.selfTop = -1;                        /* 这次 scroll 是插件自己写的 */
+        } else {
+          S.selfTop = -1;
+          const shell = S.shell;
+          /* 判据 = 「向下漂移」：相对布窗时的落点向下超过 200px。
+             应用尾巴跟随/折叠钳位都是向下跳；用户上翻是向上（负漂移），永远不会被这条命中。
+             用户在窗口内向下滚超过 200px 才可能被拽回一次，且 wheel/touch 250ms 内还让位。 */
+          const drift = shell === null ? 0 : top - shell.expect;
+          const userMoved = shell !== null && S.intentAt > shell.at && nowMs - S.intentAt < 250;
+          if (shell !== null && nowMs < shell.until && drift > 200 && !userMoved) {
+            S.shell = null;                      /* 只校正一次，避免与应用互斗 */
+            settleAnchor(shell.a);
+          }
+        }
+        S.lastScrollTop = shellScroller.scrollTop;
+      }
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();
       adoptScroller(false);

@@ -54,6 +54,14 @@
     {
       "name": "no-pullback-on-user-scroll",
       "js": "window.__check.noPullBackOnUserScroll()"
+    },
+    {
+      "name": "diag-records-jump",
+      "js": "window.__check.diagRecordsJump()"
+    },
+    {
+      "name": "diag-short-jump",
+      "js": "window.__check.diagShortJump()"
     }
   ]
 }

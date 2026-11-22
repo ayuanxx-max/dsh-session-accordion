@@ -118,6 +118,10 @@
        这里只布一个被动观测窗，不主动写：等 onScroll 报出「非本插件造成的大位移」才校正一次。 */
     function armShell(anchor) {
       if (anchor === null || anchor.scroller === null) return;
+      if (S.diagAttempt !== null) diagClose(false, 0, 0);   /* 上一窗没等到跳变 */
+      diagLoad();
+      S.diagN += 1;
+      S.diagAttempt = { i: S.diagN, at: Date.now(), wheelAgo: Date.now() - S.lastWheelAt };
       /* at：布窗时刻。「用户意图」只认 at 之后的滚动，避免把「滚轮上翻之后才到的批次」当用户滚动 */
       S.shell = {
         a: anchor,

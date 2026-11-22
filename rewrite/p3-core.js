@@ -399,6 +399,8 @@
           on(S.host, 'scroll', onScroll, { passive: true });
           on(S.host, 'wheel', onScrollIntent, { passive: true });
           on(S.host, 'touchmove', onScrollIntent, { passive: true });
+          on(S.host, 'pointerdown', onScrollIntent, { passive: true });
+          on(document, 'keydown', onScrollKey, true);
         }
       }
       return S.host;

@@ -1820,6 +1820,76 @@ var checks = {
 function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
 window.__h = helpers;
+checks.diagRecordsJump = function () {
+  helpers.seed(18, 3);
+  var sc = document.getElementById('scroll');
+  return wait(560).then(function () {
+    var gs = groups();
+    var marker = userOf(gs[9]);
+    sc.scrollTop = Math.max(0, marker.offsetTop - 40);
+    sc.dispatchEvent(new Event('scroll'));
+    window.__acDiagClear();
+    sc.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+    flow.insertBefore(buildTurn('dg-a', '更早 A', '2026-10-16 09:00', 3), flow.firstChild);
+    return wait(80).then(function () {
+      sc.scrollTop = sc.scrollHeight;          /* 应用跳底 -> fixed:true */
+      return wait(700).then(function () {
+        var afterJump = window.__acDiag();
+        var hit = afterJump.log[afterJump.log.length - 1] || null;
+        /* 第二次：只 prepend 不跳底，下一次布窗会把上一条收成 fixed:false */
+        sc.scrollTop = Math.max(0, sc.scrollTop - 300);
+        sc.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+        flow.insertBefore(buildTurn('dg-b', '更早 B', '2026-10-16 10:00', 3), flow.firstChild);
+        return wait(700).then(function () {
+          flow.insertBefore(buildTurn('dg-c', '更早 C', '2026-10-16 11:00', 3), flow.firstChild);
+          return wait(60).then(function () {
+            var quiet = window.__acDiag();
+            var miss = quiet.log[quiet.log.length - 1] || null;
+            window.__acDiagClear();
+            var cleared = window.__acDiag();
+            var ok = hit !== null && hit.fixed === true && hit.appDx > 20 &&
+              missedOk(miss) && cleared.n === 0 && cleared.log.length === 0;
+            return { ok: ok, detail: { hit: hit, miss: miss, clearedN: cleared.n, logLen: quiet.log.length } };
+          });
+        });
+      });
+    });
+  });
+
+  function missedOk(miss) {
+    return miss !== null && miss.fixed === false;
+  }
+};
+
+checks.diagShortJump = function () {
+  helpers.seed(2, 2);
+  var sc = document.getElementById('scroll');
+  var guard = 0;
+  /* 补到「有得滚但不足 260px」：这段区间正是旧判据（drift>200）漏检的地方 */
+  function fill() {
+    if (guard >= 14 || sc.scrollHeight - sc.clientHeight >= 70) return Promise.resolve();
+    flow.insertBefore(buildTurn('ds-fill-' + guard, '填充 ' + guard, '2026-10-13 09:0' + (guard % 9), 2), flow.firstChild);
+    guard += 1;
+    return wait(40).then(fill);
+  }
+  return fill().then(function () { return wait(220); }).then(function () {
+    window.__acDiagClear();
+    sc.scrollTop = 0;
+    sc.dispatchEvent(new WheelEvent('wheel', { deltaY: -120, bubbles: true }));
+    flow.insertBefore(buildTurn('ds-a', '更早短 A', '2026-10-14 09:00', 2), flow.firstChild);
+    return wait(80).then(function () {
+      var span = Math.round(sc.scrollHeight - sc.clientHeight);
+      sc.scrollTop = sc.scrollHeight;         /* 短内容跳底：drift 远小于 200 */
+      return wait(700).then(function () {
+        var d = window.__acDiag();
+        var hit = d.log[d.log.length - 1] || null;
+        var ok = span < 260 && hit !== null && hit.fixed === true && hit.appDx > 15 && hit.appDx <= 260;
+        return { ok: ok, detail: { span: span, hit: hit, top: Math.round(sc.scrollTop), max: span } };
+      });
+    });
+  });
+};
+
 window.__check = checks;
 window.__bar = function (text) { document.getElementById('bar').textContent = text; };
 </script>

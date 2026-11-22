@@ -115,6 +115,12 @@ window.__ModuleLoader__.load({
       intentAt: 0,
       selfTop: -1,
       lastScrollTop: 0,
+      lastWheelAt: 0,
+      diagN: 0,
+      diagLog: [],
+      diagLoaded: false,
+      diagAttempt: null,
+      diagStore: 'unknown',
       host: null,
       hostBound: false,
       adoptAt: 0,
@@ -804,6 +810,8 @@ window.__ModuleLoader__.load({
           on(S.host, 'scroll', onScroll, { passive: true });
           on(S.host, 'wheel', onScrollIntent, { passive: true });
           on(S.host, 'touchmove', onScrollIntent, { passive: true });
+          on(S.host, 'pointerdown', onScrollIntent, { passive: true });
+          on(document, 'keydown', onScrollKey, true);
         }
       }
       return S.host;
@@ -928,6 +936,10 @@ window.__ModuleLoader__.load({
        这里只布一个被动观测窗，不主动写：等 onScroll 报出「非本插件造成的大位移」才校正一次。 */
     function armShell(anchor) {
       if (anchor === null || anchor.scroller === null) return;
+      if (S.diagAttempt !== null) diagClose(false, 0, 0);   /* 上一窗没等到跳变 */
+      diagLoad();
+      S.diagN += 1;
+      S.diagAttempt = { i: S.diagN, at: Date.now(), wheelAgo: Date.now() - S.lastWheelAt };
       /* at：布窗时刻。「用户意图」只认 at 之后的滚动，避免把「滚轮上翻之后才到的批次」当用户滚动 */
       S.shell = {
         a: anchor,
@@ -1858,8 +1870,21 @@ window.__ModuleLoader__.load({
     }
 
     /* ---- 滚动：只记静默窗口，不改任何高度 ----------------------------- */
+    const SCROLL_KEYS = { PageUp: 1, PageDown: 1, Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1, ' ': 1 };
+
+    /* 键盘滚动也算用户意图：否则 End/PageDown 落到底会被当成应用跳变拽回一次 */
+    function onScrollKey(ev) {
+      if (ev === null || ev === undefined) return;
+      if (ev.ctrlKey === true || ev.metaKey === true || ev.altKey === true) return;
+      if (SCROLL_KEYS[ev.key] !== 1) return;
+      S.intentAt = Date.now();
+      S.lastWheelAt = S.intentAt;
+      S.quietUntil = S.intentAt + T.scrollQuiet;
+    }
+
     function onScrollIntent() {
       S.intentAt = Date.now();
+      S.lastWheelAt = S.intentAt;   /* 诊断用：应用跳底离最后一次滚轮多久 */
       DBG.counters.wheel += 1;
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();
@@ -1881,9 +1906,16 @@ window.__ModuleLoader__.load({
              用户在窗口内向下滚超过 200px 才可能被拽回一次，且 wheel/touch 250ms 内还让位。 */
           const drift = shell === null ? 0 : top - shell.expect;
           const userMoved = shell !== null && S.intentAt > shell.at && nowMs - S.intentAt < 250;
-          if (shell !== null && nowMs < shell.until && drift > 200 && !userMoved) {
+          /* 落到底 = 尾巴跟随签名：内容不长时跳幅可能只有几十 px，单看 200px 会漏。
+             用户上翻是负漂移、且不会落到底，所以这条也不会把用户滚动当跳变。 */
+          const atBottom = shellScroller.scrollHeight - top - shellScroller.clientHeight <= 8;
+          if (shell !== null && nowMs < shell.until && (drift > 200 || (atBottom && drift > 20)) && !userMoved) {
             S.shell = null;                      /* 只校正一次，避免与应用互斗 */
             settleAnchor(shell.a);
+            diagClose(true, drift, nowMs - S.lastWheelAt);
+          } else if (shell !== null && nowMs >= shell.until) {
+            S.shell = null;                      /* 窗口过期：记下来，说明应用没跳 */
+            diagClose(false, drift, nowMs - S.lastWheelAt);
           }
         }
         S.lastScrollTop = shellScroller.scrollTop;
@@ -2275,6 +2307,9 @@ window.__ModuleLoader__.load({
       S.quietUntil = 0;
       S.shell = null;
       S.lastScrollTop = 0;
+      S.selfTop = -1;
+      S.intentAt = 0;
+      S.diagAttempt = null;
       S.lastIdleSig = '';
       S.lastDaySig = '';
       S.lastForkSig = '';
@@ -2435,8 +2470,67 @@ window.__ModuleLoader__.load({
       debug: DBGAPI,
     };
 
+    /* ---- 诊断环形缓冲（只在上翻加载时写，常驻开销近零）----
+       目的：把「第几次上翻 / 应用向下跳了多少 / 跳变离最后一次滚轮多久 / 是否被校正」
+       记在 localStorage 里，重载后仍在，供 __acDiag() 一行取出。 */
+    const DIAG_KEY = 'dsh-ac-diag';
+    const DIAG_CAP = 40;
+
+    function diagLoad() {
+      if (S.diagLoaded === true) return;
+      S.diagLoaded = true;
+      try {
+        const raw = memGet(DIAG_KEY);
+        if (raw === null) return;
+        const d = JSON.parse(raw);
+        if (d && typeof d.n === 'number' && Array.isArray(d.log)) {
+          S.diagN = d.n;
+          S.diagLog = d.log.slice(-DIAG_CAP);
+        }
+      } catch (err) { /* 坏数据当作没有 */ }
+    }
+
+    function diagSave() {
+      try {
+        memSet(DIAG_KEY, JSON.stringify({ n: S.diagN, log: S.diagLog }));
+        S.diagStore = memGet(DIAG_KEY) === null ? 'memory' : 'storage';
+      } catch (err) { S.diagStore = 'memory'; }
+    }
+
+    function diagClose(fixed, appDx, afterWheel) {
+      const a = S.diagAttempt;
+      S.diagAttempt = null;
+      if (a === null) return;
+      diagLoad();
+      S.diagLog.push({
+        i: a.i,
+        at: a.at,
+        wheelAgo: Math.round(a.wheelAgo),
+        appDx: Math.round(appDx),
+        afterWheel: Math.round(afterWheel),
+        fixed: fixed === true,
+      });
+      if (S.diagLog.length > DIAG_CAP) S.diagLog = S.diagLog.slice(-DIAG_CAP);
+      diagSave();
+    }
+
+    function diagApi() {
+      diagLoad();
+      return { n: S.diagN, log: S.diagLog.slice(-DIAG_CAP), store: S.diagStore };
+    }
+
+    function diagClear() {
+      S.diagN = 0;
+      S.diagLog = [];
+      S.diagAttempt = null;
+      try { memDel(DIAG_KEY); } catch (err) { /* 没有就没有 */ }
+      return true;
+    }
+
     function installGlobals() {
       try {
+        window.__acDiag = diagApi;
+        window.__acDiagClear = diagClear;
         window.__acReport = report;
         window.__acAudit = audit;
         window.__acConfig = config;

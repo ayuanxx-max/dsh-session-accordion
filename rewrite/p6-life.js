@@ -351,6 +351,9 @@
       S.quietUntil = 0;
       S.shell = null;
       S.lastScrollTop = 0;
+      S.selfTop = -1;
+      S.intentAt = 0;
+      S.diagAttempt = null;
       S.lastIdleSig = '';
       S.lastDaySig = '';
       S.lastForkSig = '';
@@ -511,8 +514,67 @@
       debug: DBGAPI,
     };
 
+    /* ---- 诊断环形缓冲（只在上翻加载时写，常驻开销近零）----
+       目的：把「第几次上翻 / 应用向下跳了多少 / 跳变离最后一次滚轮多久 / 是否被校正」
+       记在 localStorage 里，重载后仍在，供 __acDiag() 一行取出。 */
+    const DIAG_KEY = 'dsh-ac-diag';
+    const DIAG_CAP = 40;
+
+    function diagLoad() {
+      if (S.diagLoaded === true) return;
+      S.diagLoaded = true;
+      try {
+        const raw = memGet(DIAG_KEY);
+        if (raw === null) return;
+        const d = JSON.parse(raw);
+        if (d && typeof d.n === 'number' && Array.isArray(d.log)) {
+          S.diagN = d.n;
+          S.diagLog = d.log.slice(-DIAG_CAP);
+        }
+      } catch (err) { /* 坏数据当作没有 */ }
+    }
+
+    function diagSave() {
+      try {
+        memSet(DIAG_KEY, JSON.stringify({ n: S.diagN, log: S.diagLog }));
+        S.diagStore = memGet(DIAG_KEY) === null ? 'memory' : 'storage';
+      } catch (err) { S.diagStore = 'memory'; }
+    }
+
+    function diagClose(fixed, appDx, afterWheel) {
+      const a = S.diagAttempt;
+      S.diagAttempt = null;
+      if (a === null) return;
+      diagLoad();
+      S.diagLog.push({
+        i: a.i,
+        at: a.at,
+        wheelAgo: Math.round(a.wheelAgo),
+        appDx: Math.round(appDx),
+        afterWheel: Math.round(afterWheel),
+        fixed: fixed === true,
+      });
+      if (S.diagLog.length > DIAG_CAP) S.diagLog = S.diagLog.slice(-DIAG_CAP);
+      diagSave();
+    }
+
+    function diagApi() {
+      diagLoad();
+      return { n: S.diagN, log: S.diagLog.slice(-DIAG_CAP), store: S.diagStore };
+    }
+
+    function diagClear() {
+      S.diagN = 0;
+      S.diagLog = [];
+      S.diagAttempt = null;
+      try { memDel(DIAG_KEY); } catch (err) { /* 没有就没有 */ }
+      return true;
+    }
+
     function installGlobals() {
       try {
+        window.__acDiag = diagApi;
+        window.__acDiagClear = diagClear;
         window.__acReport = report;
         window.__acAudit = audit;
         window.__acConfig = config;

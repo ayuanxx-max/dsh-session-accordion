@@ -613,8 +613,21 @@
     }
 
     /* ---- 滚动：只记静默窗口，不改任何高度 ----------------------------- */
+    const SCROLL_KEYS = { PageUp: 1, PageDown: 1, Home: 1, End: 1, ArrowUp: 1, ArrowDown: 1, ' ': 1 };
+
+    /* 键盘滚动也算用户意图：否则 End/PageDown 落到底会被当成应用跳变拽回一次 */
+    function onScrollKey(ev) {
+      if (ev === null || ev === undefined) return;
+      if (ev.ctrlKey === true || ev.metaKey === true || ev.altKey === true) return;
+      if (SCROLL_KEYS[ev.key] !== 1) return;
+      S.intentAt = Date.now();
+      S.lastWheelAt = S.intentAt;
+      S.quietUntil = S.intentAt + T.scrollQuiet;
+    }
+
     function onScrollIntent() {
       S.intentAt = Date.now();
+      S.lastWheelAt = S.intentAt;   /* 诊断用：应用跳底离最后一次滚轮多久 */
       DBG.counters.wheel += 1;
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();
@@ -636,9 +649,16 @@
              用户在窗口内向下滚超过 200px 才可能被拽回一次，且 wheel/touch 250ms 内还让位。 */
           const drift = shell === null ? 0 : top - shell.expect;
           const userMoved = shell !== null && S.intentAt > shell.at && nowMs - S.intentAt < 250;
-          if (shell !== null && nowMs < shell.until && drift > 200 && !userMoved) {
+          /* 落到底 = 尾巴跟随签名：内容不长时跳幅可能只有几十 px，单看 200px 会漏。
+             用户上翻是负漂移、且不会落到底，所以这条也不会把用户滚动当跳变。 */
+          const atBottom = shellScroller.scrollHeight - top - shellScroller.clientHeight <= 8;
+          if (shell !== null && nowMs < shell.until && (drift > 200 || (atBottom && drift > 20)) && !userMoved) {
             S.shell = null;                      /* 只校正一次，避免与应用互斗 */
             settleAnchor(shell.a);
+            diagClose(true, drift, nowMs - S.lastWheelAt);
+          } else if (shell !== null && nowMs >= shell.until) {
+            S.shell = null;                      /* 窗口过期：记下来，说明应用没跳 */
+            diagClose(false, drift, nowMs - S.lastWheelAt);
           }
         }
         S.lastScrollTop = shellScroller.scrollTop;

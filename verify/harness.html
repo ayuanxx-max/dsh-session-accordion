@@ -1714,6 +1714,36 @@ var checks = {
     });
   },
 
+  /* 报障⑥（2026-11-20 真机）：加载更早之后，应用自己在下一帧把 scrollTop 写到最底部，
+     插件必须在 prependWindow 内把视口拉回加载前的位置，而不是停到底部。 */
+  olderAppBottomJump: function () {
+    helpers.seed(18, 3);
+    return wait(620).then(function () {
+      var sc = document.getElementById('scroll');
+      var gs = groups();
+      var marker = userOf(gs[9]);
+      sc.scrollTop = Math.max(0, marker.offsetTop - 40);
+      sc.dispatchEvent(new Event('scroll'));
+      return wait(80).then(function () {
+        var y0 = marker.getBoundingClientRect().top;
+        var older = [
+          buildTurn('ob-a', '更早 A', '2026-10-18 09:00', 3),
+          buildTurn('ob-b', '更早 B', '2026-10-18 09:20', 3)
+        ];
+        for (var i = older.length - 1; i >= 0; i -= 1) flow.insertBefore(older[i], flow.firstChild);
+        return wait(140).then(function () {
+          sc.scrollTop = sc.scrollHeight;          /* 应用自己跳到底 */
+          return wait(900).then(function () {
+            var y1 = marker.getBoundingClientRect().top;
+            var atBottom = sc.scrollHeight - sc.scrollTop - sc.clientHeight <= 6;
+            var d = Math.round(Math.abs(y1 - y0));
+            return { ok: d <= 8 && !atBottom, detail: { y0: Math.round(y0), y1: Math.round(y1), drift: d, atBottom: atBottom } };
+          });
+        });
+      });
+    });
+  },
+
   /* 报障①：往上翻页加载更早时，视口不能自己往下跳。
      要点：更早的那一批必须落在**别的日期**上，才会新增日期头；旧实现把这根日期头
      推迟到滚停之后补插，补的那一刻视口上方长高 → 画面往下跳。 */

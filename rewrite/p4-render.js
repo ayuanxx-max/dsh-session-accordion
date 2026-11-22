@@ -69,6 +69,14 @@
     /* ---- 加载更早的锚点补偿：只在这段 700ms 窗口里写 scrollTop ------ */
     function captureAnchor(flow, scroller) {
       if (scroller === null) return null;
+      /* 用户已经在底部时不补偿：底部跟随是应用自己的行为，插手会和它打架 */
+      let near = false;
+      let height = 0;
+      try {
+        height = scroller.scrollHeight;
+        near = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight <= 32;
+      } catch (err) { near = false; }
+      if (near) return null;
       let anchor = null;
       try {
         const edge = scroller.getBoundingClientRect === undefined ? 0 : scroller.getBoundingClientRect().top;
@@ -84,7 +92,7 @@
         anchor = null;
       }
       if (anchor === null) return null;
-      return { el: anchor, top: anchor.getBoundingClientRect().top, scroll: scroller.scrollTop, scroller: scroller };
+      return { el: anchor, top: anchor.getBoundingClientRect().top, scroll: scroller.scrollTop, height: height, scroller: scroller };
     }
 
     function settleAnchor(anchor) {
@@ -93,7 +101,8 @@
       let shift = 0;
       try { shift = anchor.el.getBoundingClientRect().top - anchor.top; } catch (err) { return; }
       if (!isFinite(shift) || Math.abs(shift) < 1) return;
-      const want = anchor.scroll + shift;
+      /* 用当前 scrollTop 做基准：应用自己已经写过 scrollTop 时也能只抵消残余的视觉位移 */
+      const want = scroller.scrollTop + shift;
       try {
         if (Math.abs(want - scroller.scrollTop) >= 1) {
           scroller.scrollTop = want;
@@ -102,6 +111,28 @@
       } catch (err) {
         /* 只影响手感，不影响折叠 */
       }
+    }
+
+    /* 加载更早之后，应用在下一帧还会自己写 scrollTop（尾巴跟随到底）；
+       在 prependWindow 内把视口拉回「加载前看到的那个轮次」，用户一动就交还控制权。 */
+    function keepAnchor(anchor) {
+      if (anchor === null || anchor.scroller === null) return;
+      S.keep = { a: anchor, until: Date.now() + T.prependWindow, n: 0 };
+      if (S.keepTimer !== 0) return;
+      S.keepTimer = setTimeout(keepTick, 50);
+    }
+
+    function keepTick() {
+      S.keepTimer = 0;
+      const keep = S.keep;
+      if (keep === null || !S.started || S.disposed) { S.keep = null; return; }
+      if (Date.now() > keep.until || keep.n >= 12 || Date.now() - S.userScrollAt < 200) {
+        S.keep = null;
+        return;
+      }
+      if (!appMotionActive(keep.a.scroller)) settleAnchor(keep.a);
+      keep.n += 1;
+      S.keepTimer = setTimeout(keepTick, 60);
     }
 
     function appMotionActive(scroller) {
@@ -193,12 +224,19 @@
 
       DBG.counters.pass += 1;
       STATS.passes += 1;
-      const anchor = prepended ? captureAnchor(flow, scroller) : null;
+      /* 每趟都抓锚点：真正改变视口上方高度的那一趟未必是报 prepend 的那一趟
+         （动效门托着不画时，折叠会晚一趟才发生），只认 prepend 会漏掉关键一趟。 */
+      const anchor = captureAnchor(flow, scroller);
 
       S.applyDepth += 1;
       try {
         paint(flow, gs, openId);
-        if (anchor !== null) settleAnchor(anchor);
+        if (anchor !== null) {
+          settleAnchor(anchor);
+          let grew = true;
+          try { grew = Math.abs(scroller.scrollHeight - anchor.height) > 8; } catch (err) { grew = true; }
+          if (prepended === true || grew) keepAnchor(anchor);
+        }
       } catch (err) {
         log('warn', 'apply failed', err);
       } finally {

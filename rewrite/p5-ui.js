@@ -614,6 +614,7 @@
 
     /* ---- 滚动：只记静默窗口，不改任何高度 ----------------------------- */
     function onScrollIntent() {
+      S.userScrollAt = Date.now();
       DBG.counters.wheel += 1;
       S.quietUntil = Date.now() + T.scrollQuiet;
       hidePreview();

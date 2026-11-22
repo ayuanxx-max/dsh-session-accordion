@@ -1,18 +1,55 @@
 {
   "name": "accordion-pin-fresh",
   "steps": [
-    { "js": "window.__h.seed(3)", "waitMs": 320 }
+    {
+      "js": "window.__h.seed(3)",
+      "waitMs": 320
+    }
   ],
   "checks": [
-    { "name": "pin-fresh-stable", "js": "window.__check.pinFreshStable()" },
-    { "name": "pin-scroll-reads", "js": "window.__check.pinScrollReads()" },
-    { "name": "pin-sync-reads", "js": "window.__check.pinSyncReads()" },
-    { "name": "pin-under-composer", "js": "window.__check.pinUnderComposer()" },
-    { "name": "find-no-drift", "js": "window.__check.findNoDrift()" },
-    { "name": "pin-one-per-turn", "js": "window.__check.pinOnePerTurn()" },
-    { "name": "pin-row-centered", "js": "window.__check.pinRowCentered()" },
-    { "name": "motion-hold", "js": "window.__check.motionHold()" },
-    { "name": "prepend-hold", "js": "window.__check.prependHold()" },
-    { "name": "older-no-jump", "js": "window.__check.olderNoJump()" }
+    {
+      "name": "pin-fresh-stable",
+      "js": "window.__check.pinFreshStable()"
+    },
+    {
+      "name": "pin-scroll-reads",
+      "js": "window.__check.pinScrollReads()"
+    },
+    {
+      "name": "pin-sync-reads",
+      "js": "window.__check.pinSyncReads()"
+    },
+    {
+      "name": "pin-under-composer",
+      "js": "window.__check.pinUnderComposer()"
+    },
+    {
+      "name": "find-no-drift",
+      "js": "window.__check.findNoDrift()"
+    },
+    {
+      "name": "pin-one-per-turn",
+      "js": "window.__check.pinOnePerTurn()"
+    },
+    {
+      "name": "pin-row-centered",
+      "js": "window.__check.pinRowCentered()"
+    },
+    {
+      "name": "motion-hold",
+      "js": "window.__check.motionHold()"
+    },
+    {
+      "name": "prepend-hold",
+      "js": "window.__check.prependHold()"
+    },
+    {
+      "name": "older-no-jump",
+      "js": "window.__check.olderNoJump()"
+    },
+    {
+      "name": "older-app-bottom-jump",
+      "js": "window.__check.olderAppBottomJump()"
+    }
   ]
 }

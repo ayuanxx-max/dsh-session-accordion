@@ -815,7 +815,8 @@ var checks = {
         size: Math.round(b.height), sendSize: Math.round(s.height), movedOnScroll: false
       };
       detail.sameSize = Math.abs(b.height - s.height) <= 1;
-      detail.nearTopLeft = b.left - sc.left >= 0 && b.left - sc.left <= 24 && b.top - sc.top >= 0 && b.top - sc.top <= 24;
+      detail.adjacentSend = Math.abs(b.right - s.right) <= 2 &&
+        (b.bottom <= s.top + 1 || b.top >= s.bottom - 1);
       var scroller = document.getElementById('scroll');
       scroller.scrollTop += 240;
       return wait(240).then(function () {
@@ -826,12 +827,12 @@ var checks = {
           var box = document.getElementById('dsh-ac-search');
           var q = box === null ? null : box.getBoundingClientRect();
           detail.searchVisible = box !== null && box.style.display === 'flex';
-          detail.searchRightOfBtn = q !== null && q.left >= b2.right - 2 && q.left - b2.right <= 40;
+          detail.searchLeftOfBtn = q !== null && q.right <= b2.left + 2 && b2.left - q.right <= 400;
           detail.searchSameRow = q !== null && Math.abs((q.top + q.height / 2) - (b2.top + b2.height / 2)) <= 3;
           if (box !== null) { var closer = box.querySelector('.dsh-ac-close'); if (closer !== null) closer.click(); }
           return wait(200).then(function () {
-            return { ok: detail.sameSize && detail.nearTopLeft && !detail.movedOnScroll &&
-                         detail.searchVisible && detail.searchRightOfBtn && detail.searchSameRow, detail: detail };
+            return { ok: detail.sameSize && detail.adjacentSend && !detail.movedOnScroll &&
+                         detail.searchVisible && detail.searchLeftOfBtn && detail.searchSameRow, detail: detail };
           });
         });
       });

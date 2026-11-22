@@ -256,6 +256,7 @@
         st.removeProperty('--ac-find-top');
         st.removeProperty('--ac-find-size');
         st.removeProperty('--ac-q-left');
+        st.removeProperty('--ac-q-right');
         st.removeProperty('--ac-q-top');
       } catch (err) { /* 没有就没有 */ }
     }
@@ -290,6 +291,22 @@
       return best;
     }
 
+    /** 只有工作区会话才要搜索：这里只认「没有工作区」的正面证据，证据不足时保留按钮，
+        避免误伤正常会话（fail-open）。无工作区时输入框被禁用、文件表面打 no-workspace 标记。 */
+    function sessionInWorkspace() {
+      try {
+        if (document.querySelector('[data-files-state="no-workspace"]') !== null) return false;
+      } catch (err) { /* ignore */ }
+      try {
+        const card = document.querySelector('[data-composer-card]');
+        if (card !== null) {
+          const ta = card.querySelector('textarea');
+          if (ta !== null && ta.disabled === true) return false;
+        }
+      } catch (err) { /* ignore */ }
+      return true;
+    }
+
     function sessionHasTurns() {
       const flow = resolveFlow();
       if (flow === null) return false;
@@ -312,25 +329,8 @@
       return btn;
     }
 
-    /** 会话面板：flow 祖先里最外层「不是整窗宽、且没有贴窗口最左边」的元素。
-        用来在「文档整体滚动」的布局下拿到会话区（而不是整个窗口）的左上角。 */
-    function panelHostFor(flow) {
-      let best = null;
-      const vw = window.innerWidth || 0;
-      try {
-        for (let el = flow; el !== null && el !== document.body && el !== document.documentElement; el = el.parentElement) {
-          const r = el.getBoundingClientRect();
-          if (r.width < 240 || r.height < 160) continue;
-          if (vw > 0 && r.width > vw * 0.9) continue;
-          if (r.left <= 0) continue;
-          best = el;
-        }
-      } catch (err) { best = null; }
-      return best;
-    }
-
     function placeFind() {
-      if (S.cfg.search !== true || !sessionHasTurns()) {
+      if (S.cfg.search !== true || !sessionHasTurns() || !sessionInWorkspace()) {
         const old = document.getElementById('dsh-ac-find');
         if (old !== null && old.parentNode !== null) old.parentNode.removeChild(old);
         S.sendCache = null;
@@ -344,30 +344,11 @@
       try { r = send.getBoundingClientRect(); } catch (err) { r = null; }
       if (r === null) { btn.style.display = 'none'; return; }
       const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      /* 位置固定在会话区左上角；只跟随容器的框（不是内容），滚动时不重算。
-         注意：flow 没有可滚动祖先时 chatScrollerFor 会返回 document.scrollingElement，
-         它的 left 是 0 —— 那会把按钮钉到整个窗口左上角、压在侧栏上（2026-11-20 报障），
-         所以这种回落一律改成按「会话面板」祖先推导。 */
-      let host = null;
-      try { host = chatScrollerFor(S.flow); } catch (err) { host = null; }
-      if (host === document.scrollingElement || host === document.documentElement || host === document.body) host = null;
-      if (host === null) host = panelHostFor(S.flow);
-      if (host === null) host = S.flow;
-      let hb = null;
-      try { hb = host === null ? null : host.getBoundingClientRect(); } catch (err) { hb = null; }
-      let left = Math.round(hb === null ? 16 : hb.left + 12);
-      const top = Math.round(hb === null ? 16 : hb.top + 12);
-      /* 最后一道保险：算出来贴到窗口左缘（也就是压在侧栏上）时，
-         改用第一轮消息行的左缘——它一定在会话区里面。 */
-      if (left < 24 && S.flow !== null) {
-        try {
-          const first = S.flow.querySelector('[data-chat-turn]');
-          if (first !== null) {
-            const fr = first.getBoundingClientRect();
-            if (fr.left >= 24) left = Math.round(fr.left + 12);
-          }
-        } catch (err) { /* 没有行就算了 */ }
-      }
+      /* 位置：右对齐发送按钮、贴它正上方，position:fixed 固定住（滚动不重算）。
+         上方放不下（贴到窗口顶）就改放下方，保证总在发送按钮旁边。 */
+      const left = Math.round(r.right - size);
+      let top = Math.round(r.top - size - 6);
+      if (top < 6) top = Math.round(r.bottom + 6);
       const geom = size + ':' + left + ':' + top;
       btn.setAttribute('aria-pressed', S.searchOpen === true ? 'true' : 'false');
       if (geom === S.findGeom) { if (btn.style.display !== 'flex') btn.style.display = 'flex'; return; }
@@ -379,7 +360,8 @@
         st.setProperty('--ac-find-left', left + 'px');
         st.setProperty('--ac-find-top', top + 'px');
         st.setProperty('--ac-find-size', size + 'px');
-        st.setProperty('--ac-q-left', (left + size + 8) + 'px');
+        /* 搜索框整个落在按钮左侧：右边缘比按钮左边缘再让 8px */
+        st.setProperty('--ac-q-right', Math.round((window.innerWidth || 0) - (left - 8)) + 'px');
         st.setProperty('--ac-q-top', top + 'px');
       } catch (err) { /* 只影响外观 */ }
       btn.style.display = 'flex';

@@ -344,10 +344,22 @@
       try { r = send.getBoundingClientRect(); } catch (err) { r = null; }
       if (r === null) { btn.style.display = 'none'; return; }
       const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      /* 位置：右对齐发送按钮、贴它正上方，position:fixed 固定住（滚动不重算）。
-         上方放不下（贴到窗口顶）就改放下方，保证总在发送按钮旁边。 */
+      /* 位置：右对齐发送按钮，并与它关于输入卡片中线上下对称
+         （发送键距卡片底边多少，搜索键就距卡片顶边多少），position:fixed 固定住。
+         找不到 [data-composer-card] 时退回「贴其正上方 6px」；上方放不下则翻到下方。 */
       const left = Math.round(r.right - size);
       let top = Math.round(r.top - size - 6);
+      let card = null;
+      try { card = send.closest ? send.closest('[data-composer-card]') : null; } catch (err) { card = null; }
+      if (card !== null) {
+        let cb = null;
+        try { cb = card.getBoundingClientRect(); } catch (err) { cb = null; }
+        if (cb !== null && cb.height > r.height) {
+          const bottomGap = Math.max(0, cb.bottom - r.bottom);
+          top = Math.round(cb.top + bottomGap);
+          if (top < Math.round(cb.top) + 2) top = Math.round(cb.top) + 2;
+        }
+      }
       if (top < 6) top = Math.round(r.bottom + 6);
       const geom = size + ':' + left + ':' + top;
       btn.setAttribute('aria-pressed', S.searchOpen === true ? 'true' : 'false');

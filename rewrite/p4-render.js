@@ -25,7 +25,14 @@
       if (S.flow !== null && document.contains(S.flow)) return S.flow;
       const flow = findFlow();
       if (flow === null) return null;
+      const moved = S.flow !== flow;
       S.flow = flow;
+      if (moved && S.started === true && S.disposed !== true) {
+        /* 流节点被整体重建（换会话/重新挂载）：观察器重挂到新节点、签名作废。
+           原先靠每秒兜底扫描自愈，删轮询后必须在这里补，否则新流永久不刷新。 */
+        S.lastIdleSig = '';
+        startObserver(flow);
+      }
       return flow;
     }
 

@@ -74,7 +74,6 @@ window.__ModuleLoader__.load({
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行
       prependWindow: 700,    // 加载更早的锚点补偿窗口
       syncFloor: 12,         // 观察器里同步 render 的最小间隔
-      idleTick: 1000,        // 1s 兜底扫描（只做签名比对，几乎零成本）
       hiddenReset: 1500,     // 整片不可见多久后重置状态
       pinSyncFloor: 90,      // 滚动中 pin 属性刷新上限
       settleWindow: 120,     // 判定「真换会话」的时间窗
@@ -143,9 +142,7 @@ window.__ModuleLoader__.load({
       flow: null,
       ime: false,
       freshUntil: 0,
-      idleTimer: 0,
       timer: 0,
-      samplerRaf: 0,
       applyDepth: 0,
       lastSyncAt: 0,
       lastPinSync: 0,

@@ -16,12 +16,6 @@
       }, d);
     }
 
-    function idleTick() {
-      if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
-      if (!S.started || S.disposed) return;
-      safeRender(false);
-      S.idleTimer = setTimeout(idleTick, T.idleTick);
-    }
 
     function safeRender(force) {
       try {
@@ -200,8 +194,6 @@
       startObserver(S.flow);
       startBodyObserver();
       safeRender(true);
-      idleTick();
-      if (S.cfg.diag === true) { try { S.diagTimer = setTimeout(diagOnce, 1600); } catch (err) { S.diagTimer = 0; } }
       return true;
     }
 
@@ -288,9 +280,7 @@
         S.bodyObserver = null;
       }
       if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
-      if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
-      if (S.diagTimer) { clearTimeout(S.diagTimer); S.diagTimer = 0; }
       hidePreview();
       offAll();
       restoreDom();
@@ -574,6 +564,7 @@
     function installGlobals() {
       try {
         window.__acDiag = diagApi;
+        window.__acDiagOnce = diagOnce;
         window.__acDiagClear = diagClear;
         window.__acReport = report;
         window.__acAudit = audit;

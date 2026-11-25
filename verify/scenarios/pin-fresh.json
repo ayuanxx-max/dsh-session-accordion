@@ -62,6 +62,10 @@
     {
       "name": "diag-short-jump",
       "js": "window.__check.diagShortJump()"
+    },
+    {
+      "name": "idle-no-work",
+      "js": "window.__check.idleNoWork()"
     }
   ]
 }

@@ -74,7 +74,6 @@ window.__ModuleLoader__.load({
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行
       prependWindow: 700,    // 加载更早的锚点补偿窗口
       syncFloor: 12,         // 观察器里同步 render 的最小间隔
-      idleTick: 1000,        // 1s 兜底扫描（只做签名比对，几乎零成本）
       hiddenReset: 1500,     // 整片不可见多久后重置状态
       pinSyncFloor: 90,      // 滚动中 pin 属性刷新上限
       settleWindow: 120,     // 判定「真换会话」的时间窗
@@ -143,9 +142,7 @@ window.__ModuleLoader__.load({
       flow: null,
       ime: false,
       freshUntil: 0,
-      idleTimer: 0,
       timer: 0,
-      samplerRaf: 0,
       applyDepth: 0,
       lastSyncAt: 0,
       lastPinSync: 0,
@@ -843,7 +840,14 @@ window.__ModuleLoader__.load({
       if (S.flow !== null && document.contains(S.flow)) return S.flow;
       const flow = findFlow();
       if (flow === null) return null;
+      const moved = S.flow !== flow;
       S.flow = flow;
+      if (moved && S.started === true && S.disposed !== true) {
+        /* 流节点被整体重建（换会话/重新挂载）：观察器重挂到新节点、签名作废。
+           原先靠每秒兜底扫描自愈，删轮询后必须在这里补，否则新流永久不刷新。 */
+        S.lastIdleSig = '';
+        startObserver(flow);
+      }
       return flow;
     }
 
@@ -1972,12 +1976,6 @@ window.__ModuleLoader__.load({
       }, d);
     }
 
-    function idleTick() {
-      if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
-      if (!S.started || S.disposed) return;
-      safeRender(false);
-      S.idleTimer = setTimeout(idleTick, T.idleTick);
-    }
 
     function safeRender(force) {
       try {
@@ -2156,8 +2154,6 @@ window.__ModuleLoader__.load({
       startObserver(S.flow);
       startBodyObserver();
       safeRender(true);
-      idleTick();
-      if (S.cfg.diag === true) { try { S.diagTimer = setTimeout(diagOnce, 1600); } catch (err) { S.diagTimer = 0; } }
       return true;
     }
 
@@ -2244,9 +2240,7 @@ window.__ModuleLoader__.load({
         S.bodyObserver = null;
       }
       if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
-      if (S.idleTimer !== 0) { clearTimeout(S.idleTimer); S.idleTimer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
-      if (S.diagTimer) { clearTimeout(S.diagTimer); S.diagTimer = 0; }
       hidePreview();
       offAll();
       restoreDom();
@@ -2530,6 +2524,7 @@ window.__ModuleLoader__.load({
     function installGlobals() {
       try {
         window.__acDiag = diagApi;
+        window.__acDiagOnce = diagOnce;
         window.__acDiagClear = diagClear;
         window.__acReport = report;
         window.__acAudit = audit;

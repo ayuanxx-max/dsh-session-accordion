@@ -909,8 +909,12 @@ var checks = {
       var st = window.__acDebug && window.__acDebug.stats;
       if (!st) return { ok: false, detail: 'no stats' };
       var before = st.skipped;
-      return wait(1700).then(function () {
-        return { ok: st.skipped > before && st.passes > 1,
+      var passesBefore = st.passes;
+      /* 事件驱动：状态没变时重算必须走“签名相同 -> 跳过”，不依赖任何轮询 */
+      window.__acDebug.apply(false);   /* 非强制：状态没变就必须跳过 */
+      window.__acDebug.apply(false);
+      return wait(300).then(function () {
+        return { ok: st.skipped > before && st.passes >= passesBefore,
                  detail: { skippedBefore: before, skippedAfter: st.skipped, passes: st.passes, writes: st.writes } };
       });
     });
@@ -1886,6 +1890,24 @@ checks.diagShortJump = function () {
         var ok = span < 260 && hit !== null && hit.fixed === true && hit.appDx > 15 && hit.appDx <= 260;
         return { ok: ok, detail: { span: span, hit: hit, top: Math.round(sc.scrollTop), max: span } };
       });
+    });
+  });
+};
+
+checks.idleNoWork = function () {
+  helpers.seed(10, 3);
+  return wait(500).then(function () {
+    var st = window.__acDebug.stats;
+    var orig = window.setTimeout;
+    var calls = 0;
+    window.setTimeout = function () { calls += 1; return orig.apply(window, arguments); };
+    var a = { p: window.__acReport().passes, s: st.skipped, w: st.writes };
+    return wait(1200).then(function () {
+      window.setTimeout = orig;
+      var b = { p: window.__acReport().passes, s: st.skipped, w: st.writes };
+      /* 允许 1 次：本用例自己的 wait(1200) 定时器 */
+      var ok = b.p === a.p && b.s === a.s && b.w === a.w && calls <= 1;
+      return { ok: ok, detail: { passes: [a.p, b.p], skipped: [a.s, b.s], writes: [a.w, b.w], timerCalls: calls } };
     });
   });
 };

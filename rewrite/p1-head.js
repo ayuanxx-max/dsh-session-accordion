@@ -127,6 +127,7 @@ window.__ModuleLoader__.load({
       hostBound: false,
       keyBound: false,
       adoptAt: 0,
+      intentAdoptAt: 0,   /* 上一次由滚动意图触发的全量上溯时刻（与 adoptAt 分开限频） */
       chatScroller: null,
       /* 动效门 / 加载更早 */
       motionAt: 0,

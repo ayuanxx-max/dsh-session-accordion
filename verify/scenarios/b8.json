@@ -1,0 +1,16 @@
+{
+  "name": "accordion-b8",
+  "url": "verify/harness.html",
+  "steps": [
+    {
+      "js": "window.__h.seed(3)",
+      "waitMs": 320
+    }
+  ],
+  "checks": [
+    {
+      "name": "intent-rebind-css-only",
+      "js": "window.__check.intentRebindCssOnly()"
+    }
+  ]
+}

@@ -2031,6 +2031,46 @@ checks.scrollerRebind = function () {
   });
 };
 
+checks.intentRebindCssOnly = function () {
+  var old = document.getElementById('scroll');
+  var st = window.__acDebug && window.__acDebug.state ? window.__acDebug.state : null;
+  var rowOf = function () { return userOf(groups()[0]); };
+  helpers.seed(10, 3);
+  return wait(140).then(function () {
+    /* 140ms < adoptThrottle(400)：落在限频窗内，才走得到被改的快速路径 */
+    var host0 = st ? st.host : null;
+    var row = rowOf();
+    if (row === null || row === undefined) return { ok: false, detail: 'no row' };
+    old.style.height = 'auto';
+    old.style.overflow = 'visible';
+    document.body.style.height = '260px';
+    document.body.style.overflowY = 'auto';
+    row.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+    return wait(160).then(function () {
+      var host1 = st ? st.host : null;
+      document.body.style.height = '';
+      document.body.style.overflowY = '';
+      old.style.height = '';
+      old.style.overflow = '';
+      return wait(460).then(function () {
+        var row2 = rowOf();
+        if (row2 !== null && row2 !== undefined) row2.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+        return wait(180).then(function () {
+          var host2 = st ? st.host : null;
+          return {
+            ok: host0 === old && host1 === document.body && host2 === old,
+            detail: {
+              host0: host0 === old ? 'scroll' : String(host0 && (host0.id || host0.nodeName)),
+              host1: host1 === document.body ? 'body' : String(host1 && (host1.id || host1.nodeName)),
+              host2: host2 === old ? 'scroll' : String(host2 && (host2.id || host2.nodeName))
+            }
+          };
+        });
+      });
+    });
+  });
+};
+
 checks.previewAfterToggle = function () {
   helpers.seed(4, 3);
   return wait(340).then(function () {

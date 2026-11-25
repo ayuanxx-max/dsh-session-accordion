@@ -439,7 +439,13 @@
       if (force !== true && now - S.adoptAt < T.adoptThrottle && S.host !== null) {
         /* 限频窗内只做廉价连通性判断（不跑 getComputedStyle）：流仍挂在当前宿主下说明拓扑没变；
            一旦流被搬走（宿主重建）就立刻落到下面的重绑路径，不等下一次 DOM 变更。 */
-        if (S.flow !== null && S.host.isConnected === true && S.host.contains(S.flow) === true) return S.host;
+        /* 例外②：祖先只改了 CSS（height/overflow），宿主仍 contains(flow)，但已不是真实滚动容器。
+           判据：本次意图比上次解析新，且距上次「意图驱动的解析」已过限频窗——每 adoptThrottle 最多上溯一次，
+           连续 wheel 只在窗内第一次付费，滚动过程中的其它事件回到廉价返回。 */
+        if (S.flow !== null && S.host.isConnected === true && S.host.contains(S.flow) === true) {
+          if (S.intentAt <= S.adoptAt || now - S.intentAdoptAt < T.adoptThrottle) return S.host;
+          S.intentAdoptAt = now;
+        }
       }
       S.adoptAt = now;
       const flow = S.flow !== null ? S.flow : findFlow();

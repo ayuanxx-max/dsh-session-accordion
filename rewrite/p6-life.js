@@ -363,6 +363,7 @@
       S.lastScrollTop = 0;
       S.selfTop = -1;
       S.intentAt = 0;
+      S.intentAdoptAt = 0;
       S.diagAttempt = null;
       S.lastIdleSig = '';
       S.lastDaySig = '';

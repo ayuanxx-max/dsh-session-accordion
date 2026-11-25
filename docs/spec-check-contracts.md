@@ -1,13 +1,13 @@
 # dsh-session-accordion · 自检契约（从 harness.html 提取）
 
-来源：`verify/harness.html`（2268 行）+ `verify/scenarios/*.json` + `docs/feature-map.md`（仅对照场景-检查项）。
+来源：`verify/harness.html`（2308 行）+ `verify/scenarios/*.json` + `docs/feature-map.md`（仅对照场景-检查项）。
 用途：不看自检页也能照此重写插件。所有阈值照源码复述；无法确定即标 `UNKNOWN`。
 
 > 计数口径以命令为准，每个数字都有独立命令；不能复算的数字不写。
-> - `grep -oE 'checks\.[A-Za-z0-9_]+ *= *function' verify/harness.html | sort -u | wc -l` → **16**（`checks.*` 赋值）
+> - `grep -oE 'checks\.[A-Za-z0-9_]+ *= *function' verify/harness.html | sort -u | wc -l` → **17**（`checks.*` 赋值）
 > - `grep -oE '^  [A-Za-z0-9_]+: function' verify/harness.html | wc -l` → **73**（`var checks` 对象内的函数属性命中数；其中混有 mock ctx、探针等非检查项方法，**不能**直接当检查项数）
-> - 场景直接引用去重：**71** 个不同名字（读 `verify/scenarios/*.json` 里的 `__check.<name>(`）
-> - `wc -l verify/harness.html` → **2268** 行；`ls verify/scenarios/*.json | wc -l` → **18** 个场景（含 `batch2.json` 的 6 项、`pin-fresh.json` 的 22 项）
+> - 场景直接引用去重：**72** 个不同名字（读 `verify/scenarios/*.json` 里的 `__check.<name>(`）
+> - `wc -l verify/harness.html` → **2308** 行；`ls verify/scenarios/*.json | wc -l` → **19** 个场景（含 `batch2.json` 的 6 项、`pin-fresh.json` 的 22 项、`b8.json` 的 1 项）
 > - 正文分节：`grep -cE '^### [0-9]+\.' docs/spec-check-contracts.md` → **60** 个标题 = 检查项 **55** 条（编号 1–55）+ 契约小节 **5** 条（3.1/3.2/3.3/4.1/4.2）；未单列的检查项以场景 JSON 与第一条命令为准。
 
 ---
@@ -294,6 +294,7 @@
 | --- | --- | --- | --- | --- |
 | `a.json` | accordion-a | 0 | day-groups, hover-preview, only-newest-fresh, line-contract | — |
 | `b.json` | accordion-b | 0 | pin-toggle-keeps-open, memory-restore, only-newest-fresh, pin-geometry, pin-geometry-open, pin-containment | — |
+| `b8.json` | accordion-b8 | 1 | intent-rebind-css-only | — |
 | `basic.json` | accordion-basic | 1 | no-harness-errors, guard-installed, line-contract, only-newest-expanded, click-toggle, new-turn-folds-previous, pin-row-centered, pin-bubble-centered, report-api | — |
 | `batch2.json` | accordion-batch2 | 0 | day-header-expanded, search-keeps-expanded-hit, pin-skips-selection, audit-read-only, mem-sweep, guard-teardown | — |
 | `c.json` | accordion-c | 0 | search-filter, only-newest-fresh | — |

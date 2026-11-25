@@ -7,7 +7,7 @@
   一个 `S` 状态对象、`render(force)` 单向一趟、`paint()` 是唯一 DOM 写入口。
 - 源码：`rewrite/p1..p7` 分片 + `rewrite/build.py` 拼成 `client.js`（2 367 行 / 94 650 字节，仍零依赖）；
   `python rewrite\build.py --check` 校验产物与分片一致。
-- 重写后**行为等价**：17 个场景 / 72 个断言连跑两次全绿；`perf-scroll-stream`、`scroll-jank`、
+- 重写后**行为等价**：17 个场景 / 72 项检查连跑两次全绿；`perf-scroll-stream`、`scroll-jank`、
   `pin-fresh`（10 项）、`regression`（6 项）均无预算告警，无 console error / page error。
 - 顺手修掉的老问题：`fmtTime` 补回日期（`MM-DD HH:mm`）；无时间戳的行不再生成空日期吸顶；
   搜索只给折叠行打标记；空会话 / 首页**移除** 🔍 入口并清掉 5 个定位变量（回到有轮次的会话再建）；
@@ -15,7 +15,7 @@
   行内文案等长替换 40 ms 内刷新摘要；Enter 在未聚焦时用事件目标兜底展开。
 - 内核兜底（`__acWithdrawGuard`）重写：改为先拿 conversation 对象、整批包装 Definition，并订阅
   registry 的 `refresh`，晚注册的 `system-message` / `request-prompt` 也会被补上（`npm test` 的
-  `test/guard.test.mjs` 5 组断言通过）；包装器命中计数写在 `__acWithdrawGuard.hits`。
+  `test/guard.test.mjs` 5 组检查项通过）；包装器命中计数写在 `__acWithdrawGuard.hits`。
 - 版本号仍是 3.1.2，未发布、未 push；回滚点：`git revert <本次提交>`，或 `git checkout b182ffb -- client.js`。
 
 **2026-11-20 · 📌 改成「零节点绘制」，加载更早不再跳到最底部**
@@ -73,7 +73,7 @@
   两种挂载共用同一套间距口径。
 - 证据：`pin-geometry` 新契约 —— `{inRow:true, gotY:91.5, rowY:91.5, pinLeft:101, textLeft:145,
   gap:6, padLeft:129}`；`pin-geometry-open` 仍 `{inBubble:true, inset:3, pad:28→31, topInset:3}`。
-  17 场景 ALL OK；`precommit` PASS；`signoff p2` PASS(70 断言)；`p5` PASS(0 命中)。
+  17 场景 ALL OK；`precommit` PASS；`signoff p2` PASS(70 检查项)；`p5` PASS(0 命中)。
 
 **2026-11-19 · 三条真机报障：加载更早时视口回跳 / 一圈两个 📌 / 📌 不居中**
 
@@ -132,9 +132,9 @@
      （`position:fixed` + `z-index:1`）自然盖住它；抢层级正是"图标画在输入框上"的原因。
   2. `placeFind()` 的邻居扫描再排除「会话流/轮次行里的按钮」——它们会随滚动经过搜索入口那一格，
      把它们当邻居就会让搜索入口左右漂。
-- 验证（`verify/scenarios/pin-fresh.json`，同一份断言在 3.1.2 与改后各跑一遍）：
+- 验证（`verify/scenarios/pin-fresh.json`，同一份检查项在 3.1.2 与改后各跑一遍）：
 
-  | 断言 | 3.1.2 | 改后 |
+  | 检查项 | 3.1.2 | 改后 |
   | --- | --- | --- |
   | `pin-fresh-stable`：📌 是否长在自己行里 | `inRow:false`（浮层） | `inRow:true`，首帧就在 |
   | 同上：48 帧内相对位置漂移 | —— | `maxDelta:0` |
@@ -153,7 +153,7 @@
   搜索输入框仍在按钮左侧就地展开，与按钮同一水平线，点开/收起都不移动。
 - 守门：`placeFind()` 自己判定 `sessionHasTurns()`，`start()` 的延时测量、resize 调用都不会在
   非会话页留下 `--ac-find-*` / `--ac-q-*`（这次发现旧实现里延时 placeFind 会把变量写回来）。
-- 验证：`find-entry` 三条断言覆盖「同尺寸 / 右对齐 / 在箭头正上方 / resize 不跳 / 搜索框在左侧同一行 /
+- 验证：`find-entry` 三条检查覆盖「同尺寸 / 右对齐 / 在箭头正上方 / resize 不跳 / 搜索框在左侧同一行 /
   空会话收干净」；16 场景 0 红，`worstFrameMs 16.8` / `longTaskWorstMs 0` 不变。
 
 ## 3.1.1
@@ -167,7 +167,7 @@
   设置页一律收掉，`--ac-find-*` / `--ac-q-*` 五个定位变量一并清除。
 - 性能：箭头元素缓存（不再每趟全量扫 button）；几何签名不变时一次都不写 CSS 变量。
 - 验证：新增 `verify/scenarios/find-entry.json`（`find-on-composer` / `find-only-on-session` / `stop-clears-chrome`），
-  harness 加了假输入框与假发送箭头；16 个场景断言 0 红，掉帧基线仍是 `worstFrameMs 16.8` / `longTaskWorstMs 0`。
+  harness 加了假输入框与假发送箭头；16 个场景检查 0 红，掉帧基线仍是 `worstFrameMs 16.8` / `longTaskWorstMs 0`。
 
 ## 3.1.0
 
@@ -190,7 +190,7 @@
 - 搜索：关掉搜索时收回 `--ac-find-*` / `--ac-q-*` 五个定位变量。
 - 可观测：`__acReport()` 新增 `passes`（整表 pass 计数），供自检判断是否空转。
 - 验证：新增 `verify/scenarios/phase3.json`（`idle-skip` / `poison-row` / `stop-clears-chrome`），
-  15 个场景断言 0 红。
+  15 个场景检查 0 红。
 
 ## 修复：阶段 2（2026-11-18）
 
@@ -250,7 +250,7 @@
 | GitHub Release | <https://github.com/ayuanxx-max/dsh-session-accordion/releases/tag/v3.0.0>，附件 `dsh-session-accordion-3.0.0.tgz` |
 | 本机 profile | `~/.dsh/profiles/desktop` 从 `link:E:/...` 切成 `"3.0.0"`；因应用运行时 pnpm 重命名被 EPERM 挡住，改用「解包 npm tarball 覆盖 node_modules 条目」完成；重载界面后折叠/🔍/三态配色正常 |
 
-发版前检查：12 场景 50 断言全绿、`tools/precommit.ps1` PASS(101)、`tools/check.ps1` PASS(13)、
+发版前检查：12 场景 50 检查全绿、`tools/precommit.ps1` PASS(101)、`tools/check.ps1` PASS(13)、
 `node --check` 0、`npm pack --dry-run` 9 文件。
 
 踩坑记录：npm 首次 `publish` 报 404 是 token 失效（`whoami` 401）；修好 token 后 `publish` 报
@@ -280,7 +280,7 @@ CSS 变量 `--ac-find-*`；只在启动、`resize`、挂载后 0.9s/2.6s 各测�
   以前每来一次 delta 就在主线程跑一遍全表 `apply()`，边滚边卡。
 - 📌 覆盖层几何：滚动中最多 90ms 量一次（`pinsSyncAllowed()`），滚停后那次 `apply` 全量校正。
   覆盖层坐标本来就是内容坐标，滚动时不该变，所以跳过量测不影响落点。
-- 新增场景 `perf-scroll-stream`：60 轮 + 40 次 storm + 持续上滚，断言 `line-contract` /
+- 新增场景 `perf-scroll-stream`：60 轮 + 40 次 storm + 持续上滚，检查项 `line-contract` /
   `only-newest-expanded` / `no-scroll-writes` / `no-harness-errors`，并设
   `maxWorstFrameMs=60` / `maxLongTaskWorstMs=120` 兜住回归。
 
@@ -304,13 +304,13 @@ CSS 变量 `--ac-find-*`；只在启动、`resize`、挂载后 0.9s/2.6s 各测�
 
 其余 A/B/E/F/G 本次逐条复核（见下表），未发现新问题。
 
-| 特性 | 覆盖断言 | 真机复核 |
+| 特性 | 覆盖检查项 | 真机复核 |
 | --- | --- | --- |
 | A 时间线（日期吸头 + hover 预览） | `day-groups` / `hover-preview` | 日期头正常分段（10-29/10-30/11-03/今天） |
 | B 记忆 + 钉住 | `pin-toggle-keeps-open` / `memory-restore` / `pin-geometry*` / `pin-containment` / `pin-scroll-geometry` | 钉住/解除、📌 位置（隔一字符、行内居中）已在前几轮实测 |
 | C 搜索 | `search-filter` | ✅ 真机全链路：点 🔍 → 输入框弹出 → 打 `npm` 命中 `1/2` → `Enter` 跳转并展开命中轮 |
 | E 分叉徽标 | `fork-chip` | 顶部 `↳ 分叉 · L1 · …` 正常显示 |
-| F 稳定性（增量渲染） | `incremental-skip` / `scroll-stability` / `no-scroll-writes` | 46 断言全绿 |
+| F 稳定性（增量渲染） | `incremental-skip` / `scroll-stability` / `no-scroll-writes` | 46 检查全绿 |
 | G 主题/无障碍/双语 | `a11y-i18n-theme` / `keyboard-j-esc` | 真机 `Esc` 全收（最新一条变折叠行）已验证 |
 
 真机验证方式（不碰用户的鼠标/键盘）：用 `PostMessage` 向窗口投 `WM_*` 消息点按钮、打字、回车，
@@ -345,7 +345,7 @@ CSS 变量 `--ac-find-*`；只在启动、`resize`、挂载后 0.9s/2.6s 各测�
 现在“真换会话”要同时满足：列表完全不交集 + 持续 120ms + **停在底部** + **会话 key 真的变了**。
 滚上去加载历史时这四条不可能同时成立。
 
-验证：11 场景 46 断言全绿；真机 30 次上滚采样 `SHOSC=0 STOSC=0`。
+验证：11 场景 46 检查全绿；真机 30 次上滚采样 `SHOSC=0 STOSC=0`。
 
 回滚：`git revert <本修订提交>`。版本仍本地 `3.0.0`，未发布。
 
@@ -382,7 +382,7 @@ key 一变就走“记忆恢复”，把展开目标换成历史上某一条。�
 3. `scrollTop` 保持只读：本次仍然一行都不写。
 4. 折叠只在滚动静默期结束后应用；滚动中只刷新钉住图标（`position:absolute` 覆盖层，不影响行位置）。
 
-**验证**：11 个场景 / 46 条断言全绿（`failScenarios=0`）。新增断言 `identity-stable`：
+**验证**：11 个场景 / 46 条检查全绿（`failScenarios=0`）。新增检查项 `identity-stable`：
 展开第 4 条 → 容器整体闪空 → 同一批 id 回来 → 再让尾部两条被虚拟卸载，展开目标必须始终是第 4 条。
 上一版 `d760da3` 上它是红的。同时新增测试钩子 `__acForget()`，
 让 harness 能真正模拟“从零装载一份记录”，避免用例之间残留展开状态互相污染。
@@ -416,11 +416,11 @@ if (Math.abs(delta) > 1 && beyond > 40) {
 
 验证：
 
-- 新增断言 **`no-scroll-writes`**：把 `Element.prototype.scrollTop` 的 setter 临时包一层，
+- 新增检查项 **`no-scroll-writes`**：把 `Element.prototype.scrollTop` 的 setter 临时包一层，
   seed 20 轮 → 滚到中间 → 点视口上方那一行（高度变化落在视口上方）→ 再追加一轮，
-  全程断言 **写入次数 = 0**。
-- 11 场景 / **45 断言全绿**；`tools\check.ps1` = `RESULT: PASS (13 checks)`。
-- 说明一句：这条断言在上一版上也没有红（因为旧代码的锚点取错，delta 经常是 0，反而“侥幸”没写）。
+  全程检查项 **写入次数 = 0**。
+- 11 场景 / **45 检查全绿**；`tools\check.ps1` = `RESULT: PASS (13 checks)`。
+- 说明一句：这条检查在上一版上也没有红（因为旧代码的锚点取错，delta 经常是 0，反而“侥幸”没写）。
   所以它的价值是**把“插件不写滚动位置”这个不变量钉死**，防止以后再长回来；它能证明的边界就到这里。
 
 如果这次还抖，那就只剩应用侧：把 `__acConfig({timeline:false})` 关掉折叠再看，仍然抖就与应用自身的滚动监听有关。
@@ -439,7 +439,7 @@ const head = first.textContent.slice(0, 60);
 const seed = title + '|' + head + '|' + path;   // ← 往上滚，首行就换了
 ```
 
-往上滚会触发“加载更早”/虚拟滚动，**首行必然被换掉** → key 漂移 → 命中这段逻辑：
+往上滚会触发“加载更早”/虚拟滚动，**首行会被换掉** → key 漂移 → 命中这段逻辑：
 
 1. `key !== memKey` → 当成“换了会话”；
 2. `trackExpanded(..., switched = true)` → 不管 id 有没有撞车，`expandedId = last`（收起你展开的那条）；
@@ -452,7 +452,7 @@ const seed = title + '|' + head + '|' + path;   // ← 往上滚，首行就换�
 
 | 锁 | 做法 |
 | --- | --- |
-| 1 | `sessionKey` 只用**侧栏当前会话标题 / `document.title` + path**，**彻底不看行文字** |
+| 1 | `sessionKey` 只用**侧栏当前会话标题 / `document.title` + path**，**完全不看行文字** |
 | 2 | “换会话”必须 **key 变了且 id 一个都不重合**（`switched && !overlap`）；只 chop 掉一部分行不算 |
 | 3 | 记忆只在**真换会话**时恢复（`switchedNow`），滚动导致的 key 抖动一律不恢复记忆 |
 | 4 | 滚动静默期内保底：`expandedId` 一律回退到进入静默期前的目标 |
@@ -461,9 +461,9 @@ const seed = title + '|' + head + '|' + path;   // ← 往上滚，首行就换�
 
 真机/自动化验证：
 
-- 新增断言 **`scroll-up-keeps-expansion`**（seed 12 → 展开第 6 条 → 头部插 3 条 + 2 条模拟“加载更早” → 断言仍是第 6 条展开、最新一条折叠）。
-  **在上一版上这条断言是红的**：`{"open":[],"want":"t6"}` —— 什么都没展开，正是你看到的现象。
-- 11 场景 / **44 断言全绿**；`tools\check.ps1` = `RESULT: PASS (13 checks)`。
+- 新增检查项 **`scroll-up-keeps-expansion`**（seed 12 → 展开第 6 条 → 头部插 3 条 + 2 条模拟“加载更早” → 检查项仍是第 6 条展开、最新一条折叠）。
+  **在上一版上这条检查是红的**：`{"open":[],"want":"t6"}` —— 什么都没展开，正是你看到的现象。
+- 11 场景 / **44 检查全绿**；`tools\check.ps1` = `RESULT: PASS (13 checks)`。
 - HUD 新增 `KEY=`（会话 key 变化次数）、`MEM=`（记忆恢复次数）、`KEEP=`（静默期保底次数）。正常滚动这三个都应该 **0**。
 
 如果你那边还看得到：先 `localStorage['dsh-ac-debug']='1'` → 重新加载界面 → 往上滚，只要 `KEY=` 还在涨，就说明还有别的东西在改会话身份，把那行发我即可。
@@ -479,7 +479,7 @@ const seed = title + '|' + head + '|' + path;   // ← 往上滚，首行就换�
 | `overflow-anchor: none` 禁用浏览器滚动锚定，指望自己算 | 高度一变，浏览器既不帮你钉住视口，自己算的补偿又常常没生效 | 改回 `overflow-anchor: auto`，让浏览器负责把视口钉在锚点节点上 |
 | 锚点补偿用 `scrollWatchedHost`（滚轮事件落点上找的容器） | 滚轮事件常被合并/丢失，这个容器经常是 `null` 或错的 → `ANC=0`，补偿形同不存在 | 新增 `chatScrollerFor(flow)`：从**当前真实的一行**向上找可滚容器，`isConnected` 校验后才缓存 |
 | 每次 mutation 都跑一遍日期头/分叉徽标的增删 | 这两件事会插入/移除 30px 的节点，属于"改布局"，流式期间每秒几十次机会顶动视口 | 新增**布局签名** `layoutSignature(rendered, pinnedIds)`：展开目标、日期分组、钉住集合都没变，就完全不碰这些布局节点 |
-| 滚动静默期 | 停手 160ms 就恢复写入，正好落在减速尾巴上改布局 | 仍是 **160ms**（试过 320ms：连点折叠都要等，手感变迟钝，实测断言也红），但静默期内**只放行钉住图标**（绝对定位覆盖层，不影响任何行位置），其余一律推迟到停手后 |
+| 滚动静默期 | 停手 160ms 就恢复写入，正好落在减速尾巴上改布局 | 仍是 **160ms**（试过 320ms：连点折叠都要等，手感变迟钝，实测检查项也红），但静默期内**只放行钉住图标**（绝对定位覆盖层，不影响任何行位置），其余一律推迟到停手后 |
 
 保留的能力（没有因为"少改"而丢）：折叠/展开、只展开最新一条、钉住常开、预览卡、搜索、日期头、键盘操作、记忆恢复。
 
@@ -489,7 +489,7 @@ const seed = title + '|' + head + '|' + path;   // ← 往上滚，首行就换�
 - 也就是说：**在我这套自动滚动里复现不出来**。如果仍跳，最有效的定位是打开 HUD（控制台 `localStorage['dsh-ac-debug']='1'` 后「重新加载界面」），滚到跳的那一刻，把左下角 `FLIP / JUMP / RESET / H / ANC` 那几行发我。
 - 想立刻排除插件因素：`__acConfig({timeline:false})` 关折叠、`__acConfig({pin:false})` 关钉住，两个都关还跳就说明是应用自身（React 流式到底跟随 / 虚拟滚动卸载）。
 
-验证：11 场景 / 43 断言全绿；`tools\check.ps1` = `RESULT: PASS (13 checks)`。
+验证：11 场景 / 43 检查全绿；`tools\check.ps1` = `RESULT: PASS (13 checks)`。
 
 ## 3.0.0-live 修订 6（乱跳/乱打开的第四个真根因，📌 隔 1 字符、提示随系统语言，2026-11-17）
 
@@ -518,11 +518,11 @@ JUMP 3235 -> 466（−2769px，紧跟在 FLIP 后 35ms）
 - 📌 与文字间距 **2 字符 → 1 字符**（`pinAnchor` 里 `chWidthOf(font) * 1`；气泡内左侧内缩同步改为 `PIN_HALF*2 + 1ch + 4`，保持一致），折叠行仍居中、仍不越出气泡右边界。
 - 悬停提示/预览文字**跟随系统语言**：`CFG.i18n` → `documentElement.lang` → `body.lang` → `navigator.language` → `navigator.userLanguage`，并监听 `languagechange` 后立即 `apply(true)` 重绘。
 - 滚轮/滚动落点向上找**真正在滚**的容器（`adoptScroller`）再挂监听：之前挂错层，静默期经常根本没进。
-- 新增回归断言 `expand-survives-rerender`：同 id 整批重建（= React 重渲染）后，用户手动展开的那一条必须还是它（这条用例能直接挡住根因 3 复发）。
+- 新增回归检查项 `expand-survives-rerender`：同 id 整批重建（= React 重渲染）后，用户手动展开的那一条必须还是它（这条用例能直接挡住根因 3 复发）。
 
 验证：
 
-- 11 场景 / **43 断言全绿**（新增 `expand-survives-rerender`）。
+- 11 场景 / **43 检查全绿**（新增 `expand-survives-rerender`）。
 - 真机重载后连点 加载更早 ×3、慢速上滚 6 档再下滚 6 档：`flip` 不再增长、`PV=0`（滚动中不弹预览）、`Ascroll=0`（静默期内不 apply）、`H=0`（apply 不改变 `scrollHeight`）。
 - `tools\check.ps1` = `RESULT: PASS (13 checks)`。
 
@@ -544,17 +544,17 @@ JUMP 3235 -> 466（−2769px，紧跟在 FLIP 后 35ms）
 顺带加固：
 
 - 📌 内缩 `--dsh-ac-pinpad` 的字符宽改为「优先展开行、退化取任意用户气泡」，避免"没有展开行→撤内缩→文字回流"造成的跳动。
-- 新增断言 `scroll-stability`：连续 8 次滚轮/滚动过程中，折叠行数、日期头数量、`flow.scrollHeight` 必须**完全不变**；滚动中悬停折叠行**不得**弹预览，停稳后悬停仍要弹（能力不丢）。
+- 新增检查项 `scroll-stability`：连续 8 次滚轮/滚动过程中，折叠行数、日期头数量、`flow.scrollHeight` 必须**完全不变**；滚动中悬停折叠行**不得**弹预览，停稳后悬停仍要弹（能力不丢）。
 
 验证：
 
-- 11 场景 / **42 断言全绿**（`scroll-jank` 现含 `pin-scroll-geometry` + `scroll-stability`）。
+- 11 场景 / **42 检查全绿**（`scroll-jank` 现含 `pin-scroll-geometry` + `scroll-stability`）。
 - 真机（Electron DSH NEXT，pid 27192，窗口 1098×1240）：加载更早 ×3 后，滚轮上滚 11 步再下滚 11 步，截图逐像素比对 **shift = 0 / 平均误差 = 0.00** —— 视图完全回到原位置，无累积漂移、无跳变；滚动过程中没有预览卡片弹出。
 - `tools\check.ps1` = `RESULT: PASS (13 checks)`。
 
 回滚：`git revert <本提交>`；只想关预览：`localStorage['dsh-ac-config']` 设 `{"timeline":false}`；想关钉住：`__acConfig({pin:false})`。
 
-## 3.0.0-live 修订 4（📌 画进文本框内部 + 全状态包含性断言，2026-11-17）
+## 3.0.0-live 修订 4（📌 画进文本框内部 + 全状态包含性检查项，2026-11-17）
 
 真机反馈：**📌 放到文本框里面，其它逻辑不变**。
 
@@ -569,12 +569,12 @@ JUMP 3235 -> 466（−2769px，紧跟在 FLIP 后 35ms）
 
 同时继续排查并加固：
 
-- 新增断言 `pin-containment`：逐行检查每个 📌 是否落在"自己的文本框"内（折叠行=行矩形，展开行=气泡矩形），中途展开中间一轮再查一次 → 6/6 通过、0 越界。
-- 新增断言 `pin-scroll-geometry`（修订 3 起，本轮并入全量）：7 段滚动、119 个 📌 相对行的漂移 **0.00px**。
-- 断言 `pin-geometry-open` 增加"必须在气泡内"的硬条件（`br.left >= bubble.left`）。
+- 新增检查项 `pin-containment`：逐行检查每个 📌 是否落在"自己的文本框"内（折叠行=行矩形，展开行=气泡矩形），中途展开中间一轮再查一次 → 6/6 通过、0 越界。
+- 新增检查项 `pin-scroll-geometry`（修订 3 起，本轮并入全量）：7 段滚动、119 个 📌 相对行的漂移 **0.00px**。
+- 检查项 `pin-geometry-open` 增加"必须在气泡内"的硬条件（`br.left >= bubble.left`）。
 - 复核过的状态：折叠 / 展开 / 钉住（📌）/ 解除 / 记忆恢复 / 仅最新展开 / 搜索过滤（隐藏行不画）/ 滚动 / 流式追加 / 关闭 `pin` 开关。
 
-验证：11 场景 / **41 断言全绿**；`tools\check.ps1` = `RESULT: PASS (13 checks)`；真机重新加载后 📌 位于气泡内、首字前 2 字符（截图 `docs/live/3.0-pin-inbox.png`）。
+验证：11 场景 / **41 检查全绿**；`tools\check.ps1` = `RESULT: PASS (13 checks)`；真机重新加载后 📌 位于气泡内、首字前 2 字符（截图 `docs/live/3.0-pin-inbox.png`）。
 
 回滚：`git revert <本提交>`；运行时 `__acConfig({pin:false})`（内缩随开关一起消失）。
 
@@ -587,12 +587,12 @@ JUMP 3235 -> 466（−2769px，紧跟在 FLIP 后 35ms）
 | 展开行落点 | 气泡**右缘** + 2 字符，整块垂直中心（长消息时中心跑到正文中部） | **正文第一个字符前方 2 字符**，垂直对齐**这一行文字**（`Range` 取首个可见字符，不靠估算） |
 | 间距口径 | “隔两个字符”按按钮中心算，实际视觉间隙只有约 4px | 按**图标边缘到文字**算：`半个按钮宽 + 2 字符`（约 15px 间隙），折叠行与展开行同一口径 |
 | 折叠行落点 | 写死 `row.left + 104`、`row.right - 62` | 内缩改从 `::after` 的 `left/right` 计算值读（CSS 改了自动跟），偏移量仍 +2 字符 |
-| 滚动时"乱跳" | 只给视口 ±160px 内的行写坐标，其余 `display:none`；滚动/流式时行进出这个窗口 → 📌 忽隐忽现 | 坐标本身就是**内容坐标系**（不随滚动变），改为每轮全量写、不再显隐；新增断言 `pin-scroll-geometry`：7 段上下滚动、119 个 📌 的 `(按钮-行)` 相对偏移最大漂移 **0.00px** |
+| 滚动时"乱跳" | 只给视口 ±160px 内的行写坐标，其余 `display:none`；滚动/流式时行进出这个窗口 → 📌 忽隐忽现 | 坐标本身就是**内容坐标系**（不随滚动变），改为每轮全量写、不再显隐；新增检查项 `pin-scroll-geometry`：7 段上下滚动、119 个 📌 的 `(按钮-行)` 相对偏移最大漂移 **0.00px** |
 | 渲染/点击两套公式 | `syncPins()` 与 `pinHotspot()` 各算一遍（容易只改一处） | 合并为 `pinAnchor()`：渲染与点击热区共用同一落点 |
 | 延迟校正误闪 | `schedulePinFix()` 用旧行节点，行被 React 换掉时算出 0 矩形 | 先查 `rows[0].user.isConnected`，节点已换就跳过，等下一轮 apply |
 | 容器识别 | 首轮在布局前可能退到 `body` 并一直用下去 | 若当前是 `body` 且能认出真正的滚动容器，升级一次（坐标每轮全量重算，切换安全） |
 
-验证：11 场景 / **40 断言全绿**（新增 `b.pin-geometry-open`、`scroll-jank.pin-scroll-geometry`）；`tools\check.ps1` = `RESULT: PASS (13 checks)`；真机重新加载界面后 📌 钉住/解除各一次，落点不变（截图 `docs/live/3.0-pin-open.png`）。
+验证：11 场景 / **40 检查全绿**（新增 `b.pin-geometry-open`、`scroll-jank.pin-scroll-geometry`）；`tools\check.ps1` = `RESULT: PASS (13 checks)`；真机重新加载界面后 📌 钉住/解除各一次，落点不变（截图 `docs/live/3.0-pin-open.png`）。
 
 回滚：`git revert <本提交>`；运行时 `__acConfig({pin:false})` 关钉住。
 
@@ -607,7 +607,7 @@ JUMP 3235 -> 466（−2769px，紧跟在 FLIP 后 35ms）
 | 点 📌 没反应（个别环境点到行上） | 聊天区覆盖层吃掉按钮的 pointer 事件，`event.target` 不是按钮 | 点击判定改挂到**行本身**：`pinHotspot(rowEl, clientX, clientY)` 用与渲染同一套公式算热区（±13px），命中就切钉住；按钮自身的 `data-ac-for` 分支保留 |
 | 拖动滚动掉帧 | 每轮 apply 对每行先写 `left/top` 再读下一行 rect（读写交替 → 逐行强制重排） | 改成"**先只读一批、再只写一批**"，且只给视口内（±160px）的行写坐标；层在滚动容器内，滚动本身零 JS |
 
-验证：11 场景 / **38 断言全绿**（含 `b.pin-geometry`）；`tools\check.ps1` = `RESULT: PASS (13 checks)`；`node --check client.js` 通过；真机重新加载界面后连点 📌 复核（截图 `docs/live/3.0-pin-fix.png`）。
+验证：11 场景 / **38 检查全绿**（含 `b.pin-geometry`）；`tools\check.ps1` = `RESULT: PASS (13 checks)`；`node --check client.js` 通过；真机重新加载界面后连点 📌 复核（截图 `docs/live/3.0-pin-fix.png`）。
 
 回滚：`git revert <本提交>`；或运行时 `__acConfig({pin:false})` 关掉钉住；`localStorage.removeItem('dsh-ac-config')` 复位配置。版本仍为本地 `3.0.0`（未 npm publish / 无 tag / 无 Release）。
 
@@ -623,7 +623,7 @@ JUMP 3235 -> 466（−2769px，紧跟在 FLIP 后 35ms）
 
 附带：折叠行摘要右边界 56→62px 给 📌 让位；窗口 `resize` 触发重排。
 
-回归：11 场景 **38 断言全绿**（新增 `pin-geometry`：中心 Y 误差 <2px、X 误差 <3px）。
+回归：11 场景 **38 检查全绿**（新增 `pin-geometry`：中心 Y 误差 <2px、X 误差 <3px）。
 真机（link 安装、重新加载界面）核对：折叠行 📌 紧贴省略号后 2 字符、行内垂直居中；滚动 12 格后再滚回，📌 始终跟住所在行。
 
 
@@ -703,7 +703,7 @@ hover 预览气泡（时间 + 正文 + “点击展开”）✓、Ctrl+Shift+F �
 - `fmtTime` 秒/毫秒判据从 `1e12` 放宽到 `1e11`：2001 年前的毫秒时间戳不再被当作秒。
 - 折叠行补 `role=button` / `tabindex=0` / `aria-expanded`，支持 Enter/Space 展开（键盘可达）。
 - 属性写入去重（同值不重复 setAttribute），降低每帧样式失效范围。
-- 新增回归场景 `verify/scenarios/regression.json`（5 条断言），四场景全绿、`worstFrameMs 16.8`。
+- 新增回归场景 `verify/scenarios/regression.json`（5 条检查），四场景全绿、`worstFrameMs 16.8`。
 
 ## 2.5.9 — 2026-11-04
 

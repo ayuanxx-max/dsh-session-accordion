@@ -18,7 +18,7 @@
 
 `client.js` 现在是**生成物**：可维护源码在 `rewrite/p1..p7`，用 `python rewrite\build.py` 拼接，
 `python rewrite\build.py --check` 校验二者一致。行为契约、开关、诊断入口与前几版完全相同
-（同一套 17 个场景 / 72 个断言），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
+（同一套 17 个场景 / 72 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
 细节见 [rewrite/README.md](rewrite/README.md) 与 [docs/spec-behaviors.md](docs/spec-behaviors.md) §23。
 
 ## 本次更新（3.0）· What's new in 3.0
@@ -297,7 +297,7 @@ __acReport()
 
 输出每一轮的 `id / expanded / stamp / summary / items`。结构变化（DSH 升级后 DOM 改名）时，看这个能立刻定位是「分组失败」还是「时间取不到」。
 
-#### 自检（12 个场景 50 条断言）
+#### 自检（12 个场景 50 条检查）
 
 ```powershell
 python "%USERPROFILE%\.dsh\tools\verify-page.py" --root . --page verify/harness.html --scenario verify/scenarios/b.json --out reports/b

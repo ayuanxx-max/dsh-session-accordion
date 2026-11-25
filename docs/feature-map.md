@@ -14,7 +14,7 @@
 | DSH 形态 | {"bundle": {"patch": "./cordis.patch.yml"}, "client": {"platform": "web", "immediately": true, "inject": []}} |
 | 发布文件白名单 | `index.js`, `client.js`, `cordis.patch.yml`, `README.md`, `LICENSE`, `scripts/install.sh`, `scripts/install.ps1`, `scripts/check.mjs` |
 
-## 2. 可观测契约（写断言就看这里）
+## 2. 可观测契约（写检查项就看这里）
 
 **挂载点 / slot**
 
@@ -64,7 +64,7 @@
 
 开发页：`verify/harness.html`（桩 `__ModuleLoader__` + 假 `uiConversation`，原样加载 `client.js`，不改插件源码）。
 
-| 场景 | 文件 | 步骤 | 断言 | 帧预算 |
+| 场景 | 文件 | 步骤 | 检查项 | 帧预算 |
 | --- | --- | --- | --- | --- |
 | `accordion-a` | `verify/scenarios/a.json` | 0 | day-groups, hover-preview, only-newest-fresh, line-contract | - |
 | `accordion-b` | `verify/scenarios/b.json` | 0 | pin-toggle-keeps-open, memory-restore, only-newest-fresh, pin-geometry, pin-geometry-open, pin-containment | - |
@@ -99,5 +99,5 @@
 - 只在结构认得出时动作；异常只 `warn`，不抛。
 - 不改内核配置、不碰 `app.asar`、不改会话文件。
 - `verify/` 与 `reports/` 不进发布包（`package.json` 的 `files` 白名单未包含）。
-- 每条断言都必须能在开发页上失败一次，再修到通过——否则它不叫自检。
+- 每条检查都必须能在开发页上失败一次，再修到通过——否则它不叫自检。
 

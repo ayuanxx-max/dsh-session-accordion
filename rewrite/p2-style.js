@@ -84,14 +84,14 @@
       /* 分叉徽标 */
       '.dsh-ac-fork{margin:2px 2px 8px;padding:4px 10px;border-radius:999px;display:inline-block;',
       'font:11px/1.6 system-ui,sans-serif;color:var(--dsw-alias-brand-primary,#2f6bff);',
-      'background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
+      'background:rgba(47,107,255,.10);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
 
       /* 🔍 入口：与发送箭头同尺寸、右对齐、贴其上方 */
       '#dsh-ac-find{position:fixed;z-index:2147482000;display:flex;align-items:center;justify-content:center;',
       'border:0;border-radius:999px;cursor:pointer;padding:0;margin:0;',
       'width:var(--ac-find-size,32px);height:var(--ac-find-size,32px);',
       'left:var(--ac-find-left,16px);top:var(--ac-find-top,16px);',
-      'background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
+      'background:#f4f4f5;background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
       'color:var(--dsw-alias-label-secondary,#666);box-shadow:0 2px 10px rgba(0,0,0,.12);',
       'opacity:.55;transition:opacity .12s ease}',
       '#dsh-ac-find:hover,#dsh-ac-find[aria-pressed="true"]{opacity:1}',
@@ -101,7 +101,7 @@
       '#dsh-ac-search{position:fixed;z-index:2147482001;display:none;align-items:center;gap:6px;',
       'right:var(--ac-q-right,60px);left:auto;top:var(--ac-q-top,16px);height:var(--ac-find-size,32px);',
       'padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-elevated,#fff);',
-      'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
+      'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.14);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
       '#dsh-ac-search .dsh-ac-q{border:0;outline:none;background:transparent;color:inherit;',
       'font:13px/1 system-ui,sans-serif;width:170px;padding:4px 2px}',
       '#dsh-ac-search .dsh-ac-count{font:11px/1 ui-monospace,Consolas,monospace;opacity:.65;min-width:34px;text-align:right}',

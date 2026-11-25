@@ -248,6 +248,30 @@
       }
     }
 
+    /** 扫掉超出上限的旧会话槽位：dsh-ac-mem:* 不允许无限增长（当前会话永远保留）。 */
+    function sweepMem() {
+      let keys = [];
+      try {
+        const ls = window.localStorage;
+        for (let i = 0; i < ls.length; i += 1) {
+          const k = ls.key(i);
+          if (typeof k === 'string' && k.indexOf(MEM_PREFIX) === 0) keys.push(k);
+        }
+      } catch (err) { return 0; }
+      if (keys.length <= T.memCap) return 0;
+      keys.sort();
+      let removed = 0;
+      /* start() 时 S.memKey 尚未写入（要等首次 render→loadMem），这里必须自己算一次，
+         否则当前会话槽位会被当成旧槽位删掉，重载后用户显式钉住/展开目标静默丢失。 */
+      const current = MEM_PREFIX + (S.memKey || sessionKey());
+      for (let i = 0; i < keys.length - T.memCap; i += 1) {
+        if (keys[i] === current) continue;
+        try { window.localStorage.removeItem(keys[i]); removed += 1; } catch (err) { /* 没有就没有 */ }
+      }
+      DBG.counters.memSweep += removed;
+      return removed;
+    }
+
     /** 只写「当前会话真的存在」的展开目标：换会话时绝不把外来 id 写进新槽位。 */
     function saveMem() {
       if (S.cfg.memory !== true) return;

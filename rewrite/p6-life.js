@@ -200,6 +200,7 @@
       step('globals', installGlobals);
       step('style', ensureStyle);
       step('theme', applyTheme);
+      step('sweepMem', sweepMem);
       S.flow = step('findFlow', findFlow);
       if (S.flow !== null) step('adoptScroller', function () { adoptScroller(true); });
       S.started = true;
@@ -299,6 +300,7 @@
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
       if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
       hidePreview();
+      try { removeWithdrawGuard(); } catch (err) { log('warn', 'guard teardown failed', err); }
       offAll();
       restoreDom();
       resetState();
@@ -340,6 +342,7 @@
     function resetState() {
       S.expandedId = null;
       S.userFolded = false;
+      S.lastSay = '';
       S.seenIds = [];
       S.disjointSince = 0;
       S.lastTrackKey = '';
@@ -408,6 +411,7 @@
       S.query = '';
       S.lastIdleSig = '';
       S.lastDaySig = '';
+      S.userFolded = false;
       S.text = new WeakMap();
       S.stamp = new WeakMap();
       hidePreview();
@@ -417,7 +421,7 @@
      * 14. 诊断：report / audit / debug / 全局入口
      * ================================================================== */
     function report() {
-      const flow = resolveFlow();
+      const flow = peekFlow();
       const out = { flow: flow !== null, expandedId: S.expandedId, passes: DBG.counters.pass, turns: [] };
       if (flow === null) return out;
       const gs = groups(flow);
@@ -440,7 +444,7 @@
     }
 
     function audit() {
-      const flow = resolveFlow();
+      const flow = peekFlow();
       const gs = flow === null ? [] : groups(flow);
       let rows = 0;
       let folded = 0;
@@ -481,6 +485,8 @@
           S.cfg[k] = next[k];
         }
         saveCfg();
+        if (S.cfg.guard !== true) removeWithdrawGuard();
+        else if (S.started === true) installWithdrawGuard(guardState.ctx);
         S.lastIdleSig = '';
         applyTheme();
         if (S.started === true) safeRender(true);
@@ -498,6 +504,7 @@
 
     const DBGAPI = {
       stats: STATS,
+      memKey: function () { return S.memKey || sessionKey(); },
       counters: DBG.counters,
       state: S,
       fmtTime: fmtTime,

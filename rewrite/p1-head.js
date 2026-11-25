@@ -69,7 +69,10 @@ window.__ModuleLoader__.load({
       scrollQuiet: 160,      // 滚动后静默窗口：不弹预览、不换展开目标
       adoptThrottle: 400,    // adoptScroller 上溯限频
       previewDelay: 160,     // hover 预览出现延时
-      previewHide: 140,      // hover 预览离开后关闭延时（可回退取消）
+      /* hover 预览离开后关闭延时（可回退取消） */
+      previewHide: 140,
+      /* 会话记忆槽位上限（dsh-ac-mem:*）；最坏残留 memCap+1——当前会话槽位永不被删 */
+      memCap: 24,      // hover 预览离开后关闭延时（可回退取消）
       freshHold: 200,        // data-ac-fresh 保留
       motionRetry: 70,       // 动效门重试间隔
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行
@@ -136,6 +139,7 @@ window.__ModuleLoader__.load({
       previewTimer: 0,
       previewPending: null,
       previewHideTimer: 0,
+      lastSay: '',
       lastDaySig: '',
       lastForkSig: '',
       hiddenSince: 0,
@@ -170,7 +174,8 @@ window.__ModuleLoader__.load({
       on: dbgEnabled(),
       counters: {
         pass: 0, apply: 0, mut: 0, wheel: 0, reset: 0, rFlow: 0, rEmpty: 0, noVis: 0,
-        keyChange: 0, memRestore: 0, keepDuringScroll: 0, motionHold: 0, prepend: 0,
+        keyChange: 0, memRestore: 0,
+      memSweep: 0, keepDuringScroll: 0, motionHold: 0, prepend: 0,
         pinned: 0, pv: 0, pvSupp: 0, sync: 0, scheduled: 0, jump: 0, scrollN: 0,
       },
       lines: [],
@@ -178,7 +183,7 @@ window.__ModuleLoader__.load({
       el: null,
     };
 
-    const guardState = { installed: [], hits: 0, subs: new WeakSet() };
+    const guardState = { installed: [], hits: 0, subs: new WeakSet(), pairs: [], unsubs: [], ctx: null };
 
     function dbgEnabled() {
       try {

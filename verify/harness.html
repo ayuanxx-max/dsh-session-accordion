@@ -1460,7 +1460,7 @@ var checks = {
       });
     });
   }
-  
+
 
   ,
   zzProbe: function () {
@@ -2119,6 +2119,129 @@ checks.scrollerRebindFast = function () {
       });
     });
   });
+};
+
+checks.dayHeaderOnExpanded = function () {
+  helpers.clear();
+  helpers.addTurn('dd1', 'first day', '2026-11-03 10:00');
+  helpers.addTurn('dd2', 'second day', '2026-11-04 09:00');
+  return wait(380).then(function () {
+    var days = [].map.call(flow.querySelectorAll('[data-ac-day]'), function (d) { return d.getAttribute('data-ac-day'); });
+    var rep = window.__acReport();
+    return { ok: days.length === 2 && days.indexOf('2026-11-03') >= 0 && days.indexOf('2026-11-04') >= 0
+                 && rep.expandedId === 'dd2',
+             detail: { days: days, expandedId: rep.expandedId } };
+  });
+};
+
+checks.searchKeepsExpandedHit = function () {
+  helpers.replaceSession(['sh1'], 's ');
+  helpers.addTurn('sh2', 'needle-in-latest', '2026-11-04 09:30');
+  return wait(340).then(function () {
+    window.__acSearch(true);
+    var input = document.querySelector('#dsh-ac-search input');
+    if (input === null) return { ok: false, detail: { reason: 'no-input' } };
+    input.value = 'needle';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    return wait(300).then(function () {
+      var live = (document.getElementById('dsh-ac-live') || {}).textContent || '';
+      var hits = flow.querySelectorAll('[data-ac-hit="1"]').length;
+      var filtered = flow.querySelectorAll('[data-ac-filtered="1"]').length;
+      window.__acSearch(false);
+      return { ok: /1\/1/.test(live) && hits === 1 && filtered === 1,
+               detail: { live: live, hits: hits, filtered: filtered } };
+    });
+  });
+};
+
+checks.pinSkipsSelection = function () {
+  helpers.replaceSession(['p1', 'p2'], 'p ');
+  helpers.addTurn('p3', 'select me please', '2026-11-04 09:40');
+  return wait(300).then(function () {
+    var gs = groups();
+    var row = userOf(gs[gs.length - 1]);
+    var bubble = row.querySelector('[class*="_bubble"]');
+    if (bubble === null) return { ok: false, detail: { reason: 'no-bubble' } };
+    var range = document.createRange();
+    range.selectNodeContents(bubble);
+    var sel = window.getSelection();
+    sel.removeAllRanges();
+    sel.addRange(range);
+    var br = bubble.getBoundingClientRect();
+    var ev = new MouseEvent('click', { bubbles: true, cancelable: true, clientX: br.left + 6, clientY: br.top + 10 });
+    bubble.dispatchEvent(ev);
+    return wait(160).then(function () {
+      var pinned = row.getAttribute('data-ac-pinned') === '1';
+      sel.removeAllRanges();
+      return { ok: !pinned, detail: { pinned: pinned } };
+    });
+  });
+};
+
+checks.auditIsReadOnly = function () {
+  helpers.clear();
+  helpers.addTurn('ro1', 'visible start', '2026-11-03 10:00');
+  return wait(300).then(function () {
+    /* 另造一个可见流并把主流动隐藏：写路径的 resolveFlow 会在这里换代，只读版本不应动 */
+    var f2 = document.createElement('div');
+    f2.setAttribute('data-slot', 'conversation.chat.flow');
+    f2.innerHTML = '<div data-chat-turn="z2"><div class="_bubble">zz</div></div>';
+    var pane = document.createElement('div');
+    pane.id = 'ro-pane';
+    pane.appendChild(f2);
+    document.body.appendChild(pane);
+    flow.style.display = 'none';
+    var before = dbgCount('rFlow');
+    for (var i = 0; i < 5; i += 1) { window.__acReport(); window.__acAudit(); }
+    return wait(200).then(function () {
+      var after = dbgCount('rFlow');
+      flow.style.display = '';
+      document.body.removeChild(pane);
+      window.__acDebug.apply(true);
+      return { ok: before >= 0 && after === before, detail: { before: before, after: after } };
+    });
+  });
+};
+
+checks.memSweep = function () {
+  helpers.clear();
+  helpers.addTurn('ms1', 'keep my pin', '2026-11-03 10:00');
+  return wait(300).then(function () {
+    var key = window.__acDebug.memKey();
+    var mine = 'dsh-ac-mem:' + key;
+    try { window.localStorage.setItem(mine, JSON.stringify({ expanded: '', pinned: ['keep-me'] })); } catch (err) { /* 无存储 */ }
+    for (var i = 0; i < 40; i += 1) {
+      try { window.localStorage.setItem('dsh-ac-mem:00-old-' + i, JSON.stringify({ expanded: '', pinned: [] })); } catch (err) { break; }
+    }
+    window.__acStop();
+    window.__acStart();
+    return wait(360).then(function () {
+      var n = 0;
+      try { for (var k in window.localStorage) if (k.indexOf('dsh-ac-mem:') === 0) n += 1; } catch (err) { n = -1; }
+      var raw = null;
+      try { raw = window.localStorage.getItem(mine); } catch (err) { raw = null; }
+      var kept = false;
+      try { kept = raw !== null && JSON.parse(raw).pinned.indexOf('keep-me') >= 0; } catch (err) { kept = false; }
+      return { ok: n >= 0 && n <= 25 && kept, detail: { memKeys: n, currentKept: kept, key: key } };
+    });
+  });
+};
+
+checks.guardTeardown = function () {
+  var g = window.__acWithdrawGuard;
+  if (g === null || g === undefined) return { ok: false, detail: { reason: 'no-guard' } };
+  window.__acConfig({ guard: true });
+  var on = { active: g.active, wrapped: g.wrapped };
+  window.__acConfig({ guard: false });
+  var off = { active: g.active, wrapped: g.wrapped };
+  window.__acStop();
+  var stopped = { active: g.active, wrapped: g.wrapped };
+  window.__acStart();
+  window.__acConfig({ guard: true });
+  var again = { active: g.active, wrapped: g.wrapped };
+  return { ok: on.wrapped > 0 && on.active === true && off.wrapped === 0 && off.active === false
+               && stopped.wrapped === 0 && again.wrapped > 0 && again.active === true,
+           detail: { on: on, off: off, stopped: stopped, again: again } };
 };
 
 window.__check = checks;

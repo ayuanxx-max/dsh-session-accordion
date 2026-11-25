@@ -61,9 +61,14 @@
       if (q === '') return out;
       for (let i = 0; i < gs.length; i += 1) {
         const parts = pick(gs[i]);
-        if (parts.user === null || parts.user.getAttribute(ATTR.line) !== '1') continue;
-        const text = String(parts.user.getAttribute(ATTR.text) || '').toLowerCase();
-        if (text.indexOf(q) >= 0) out.push(gs[i].id);
+        if (parts.user === null) continue;
+        const user = parts.user;
+        /* 折叠行才有 ATTR.text；展开行回落到气泡文本，否则一展开就从命中集合里消失。 */
+        let text = String(user.getAttribute(ATTR.text) || '');
+        if (text === '') {
+          try { text = summaryOf(user, bubbleOf(user)); } catch (err) { text = ''; }
+        }
+        if (text.toLowerCase().indexOf(q) >= 0) out.push(gs[i].id);
       }
       return out;
     }
@@ -82,8 +87,9 @@
         if (parts.user === null) continue;
         const user = parts.user;
         if (q === '' || user.getAttribute(ATTR.line) !== '1') {
+          /* 展开行不隐藏（它是默认展开的那一轮），但仍要标出「当前命中」 */
           dropAttr(user, ATTR.filtered);
-          dropAttr(user, ATTR.hit);
+          if (gs[i].id === hitId) setAttr(user, ATTR.hit, '1'); else dropAttr(user, ATTR.hit);
           continue;
         }
         const on = list.indexOf(gs[i].id) >= 0;
@@ -91,6 +97,12 @@
         if (gs[i].id === hitId) setAttr(user, ATTR.hit, '1'); else dropAttr(user, ATTR.hit);
       }
       updateCount(q, list);
+      /* 读屏播报用「第几个 / 共几个」，不再播内部 id；重绘不算变化，不重复播报 */
+      const say = q === '' ? '' : (list.length === 0 ? t('noMatch') : (S.matchIdx + 1) + '/' + list.length);
+      if (say !== S.lastSay) {
+        S.lastSay = say;
+        if (say !== '') announce(say);
+      }
     }
 
     function updateCount(q, list) {
@@ -529,6 +541,14 @@
     function pinRowAt(row, ev) {
       if (S.cfg.pin !== true) return false;
       if (row.getAttribute(ATTR.pinable) !== '1') return false;
+      /* 选区落在该行内时不改钉住状态：拖选文字的落点不能当成点击钉子 */
+      let sel = null;
+      try { sel = window.getSelection ? window.getSelection() : null; } catch (err) { sel = null; }
+      if (sel !== null && sel.rangeCount > 0 && String(sel).length > 0) {
+        let node = null;
+        try { node = sel.getRangeAt(0).commonAncestorContainer; } catch (err) { node = null; }
+        if (node !== null && (row.contains(node) === true || node === row)) return false;
+      }
       let r = null;
       try { r = row.getBoundingClientRect(); } catch (err) { return false; }
       const x = ev.clientX - r.left;
@@ -538,7 +558,8 @@
         if (bubble === null) return false;
         const br = bubble.getBoundingClientRect();
         const bx = ev.clientX - br.left;
-        return bx >= -2 && bx <= 30 && ev.clientY >= br.top && ev.clientY <= br.bottom;
+        /* 气泡 padding-left 是 24px：热区收在 [-8,20]，别把正文左缘当成钉子 */
+        return bx >= -8 && bx <= 20 && ev.clientY >= br.top && ev.clientY <= br.bottom;
       }
       const left = row.hasAttribute(ATTR.time) ? 132 : 12;
       return x >= left - 2 && x <= left + 24;

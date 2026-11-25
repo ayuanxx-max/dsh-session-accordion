@@ -29,6 +29,13 @@
       try { return flow !== null && flow.getClientRects().length > 0; } catch (err) { return true; }
     }
 
+    /** 只读版本：诊断用，不换宿主、不重挂观察器（resolveFlow 是写路径）。 */
+    function peekFlow() {
+      const cached = S.flow;
+      if (cached !== null && document.contains(cached) === true && hasRows(cached) === true && flowVisible(cached) === true) return cached;
+      return findFlow();
+    }
+
     function resolveFlow() {
       /* 缓存的流必须「还在文档里」「真的装着 turn 行」「可见」；否则重找。
          应用换会话常把旧容器 display:none 留着且行仍在——只判 contains/hasRows
@@ -384,7 +391,9 @@
 
     /* ---- 日期吸头：按 stamp 的日期段分组，幂等地插在每段第一行前面 ---- */
     function dayKeyOf(user) {
-      const stamp = user.getAttribute(ATTR.time) || '';
+      /* 折叠行有 ATTR.time 缓存；展开行会丢掉该属性 → 回落到行内时间文本，
+         否则跨天时最新一轮（默认展开）没有日期吸头。 */
+      const stamp = user.getAttribute(ATTR.time) || clockText(user);
       if (/^\d{4}-\d{2}-\d{2}[ ]/.test(stamp)) return stamp.slice(0, 10);
       return stamp === '' ? '' : 'u';
     }
@@ -440,6 +449,19 @@
         if (key === '' || key === last) continue;
         last = key;
         wanted.push({ key: key, before: gs[i].items[0] });
+      }
+
+      /* 同一日期只允许一个吸头：历史渲染或外部 DOM 改动留下的重复节点在这里清掉 */
+      const seenKey = new Set();
+      for (let i = existing.length - 1; i >= 0; i -= 1) {
+        const key = existing[i].getAttribute(ATTR.day) || '';
+        if (key !== 'u' && seenKey.has(key)) {
+          if (existing[i].parentNode !== null) existing[i].parentNode.removeChild(existing[i]);
+          STATS.daysDel += 1;
+          existing.splice(i, 1);
+          continue;
+        }
+        seenKey.add(key);
       }
 
       const pool = new Map();

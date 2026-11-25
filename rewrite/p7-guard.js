@@ -13,7 +13,10 @@
       get hits() { return guardState.hits; },
       install: function (ctx) { return installWithdrawGuard(ctx); },
       get kinds() { return GUARD_KINDS.slice(); },
+      get wrapped() { return guardState.pairs.length; },
     };
+
+    GUARD.remove = removeWithdrawGuard;
 
     function guardConversation(ctx) {
       const out = [];
@@ -58,6 +61,7 @@
         return false;
       }
       if (guardState.installed.indexOf(kind) < 0) guardState.installed.push(kind);
+      guardState.pairs.push({ def: def, orig: orig });
       return true;
     }
 
@@ -81,8 +85,26 @@
       return wrapped;
     }
 
+    /** 取消兜底：把 buildViewNode 还原成原函数并退订 refresh。stop()/guard:false 必须调用。 */
+    function removeWithdrawGuard() {
+      for (let i = 0; i < guardState.pairs.length; i += 1) {
+        const pair = guardState.pairs[i];
+        try { pair.def.buildViewNode = pair.orig; } catch (err) { log('warn', 'guard restore failed', err); }
+      }
+      guardState.pairs.length = 0;
+      guardState.installed.length = 0;
+      for (let i = 0; i < guardState.unsubs.length; i += 1) {
+        try { guardState.unsubs[i](); } catch (err) { /* 已退订 */ }
+      }
+      guardState.unsubs.length = 0;
+      guardState.subs = new WeakSet();
+      GUARD.active = false;
+      return true;
+    }
+
     function installWithdrawGuard(ctx) {
       try { window.__acWithdrawGuard = GUARD; } catch (err) { /* 只影响诊断 */ }
+      guardState.ctx = ctx === undefined ? null : ctx;
       if (S.cfg.guard !== true) return false;
       const conv = guardConversation(ctx);
       if (conv === null) return GUARD.active;
@@ -92,9 +114,10 @@
         const events = conv.events;
         if (typeof events.subscribe === 'function' && !guardState.subs.has(conv)) {
           guardState.subs.add(conv);
-          events.subscribe(function () {
+          const un = events.subscribe(function () {
             try { wrapAll(conv); } catch (err) { /* 兜底不能反过来拖垮插件 */ }
           });
+          if (typeof un === 'function') guardState.unsubs.push(un);
         }
       } catch (err) {
         log('warn', 'guard subscribe failed', err);

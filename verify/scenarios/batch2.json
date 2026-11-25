@@ -1,0 +1,30 @@
+{
+  "name": "accordion-batch2",
+  "url": "verify/harness.html",
+  "checks": [
+    {
+      "name": "day-header-expanded",
+      "js": "window.__check.dayHeaderOnExpanded()"
+    },
+    {
+      "name": "search-keeps-expanded-hit",
+      "js": "window.__check.searchKeepsExpandedHit()"
+    },
+    {
+      "name": "pin-skips-selection",
+      "js": "window.__check.pinSkipsSelection()"
+    },
+    {
+      "name": "audit-read-only",
+      "js": "window.__check.auditIsReadOnly()"
+    },
+    {
+      "name": "mem-sweep",
+      "js": "window.__check.memSweep()"
+    },
+    {
+      "name": "guard-teardown",
+      "js": "window.__check.guardTeardown()"
+    }
+  ]
+}

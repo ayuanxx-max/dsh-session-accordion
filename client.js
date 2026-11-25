@@ -69,7 +69,10 @@ window.__ModuleLoader__.load({
       scrollQuiet: 160,      // 滚动后静默窗口：不弹预览、不换展开目标
       adoptThrottle: 400,    // adoptScroller 上溯限频
       previewDelay: 160,     // hover 预览出现延时
-      previewHide: 140,      // hover 预览离开后关闭延时（可回退取消）
+      /* hover 预览离开后关闭延时（可回退取消） */
+      previewHide: 140,
+      /* 会话记忆槽位上限（dsh-ac-mem:*）；最坏残留 memCap+1——当前会话槽位永不被删 */
+      memCap: 24,      // hover 预览离开后关闭延时（可回退取消）
       freshHold: 200,        // data-ac-fresh 保留
       motionRetry: 70,       // 动效门重试间隔
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行
@@ -136,6 +139,7 @@ window.__ModuleLoader__.load({
       previewTimer: 0,
       previewPending: null,
       previewHideTimer: 0,
+      lastSay: '',
       lastDaySig: '',
       lastForkSig: '',
       hiddenSince: 0,
@@ -170,7 +174,8 @@ window.__ModuleLoader__.load({
       on: dbgEnabled(),
       counters: {
         pass: 0, apply: 0, mut: 0, wheel: 0, reset: 0, rFlow: 0, rEmpty: 0, noVis: 0,
-        keyChange: 0, memRestore: 0, keepDuringScroll: 0, motionHold: 0, prepend: 0,
+        keyChange: 0, memRestore: 0,
+      memSweep: 0, keepDuringScroll: 0, motionHold: 0, prepend: 0,
         pinned: 0, pv: 0, pvSupp: 0, sync: 0, scheduled: 0, jump: 0, scrollN: 0,
       },
       lines: [],
@@ -178,7 +183,7 @@ window.__ModuleLoader__.load({
       el: null,
     };
 
-    const guardState = { installed: [], hits: 0, subs: new WeakSet() };
+    const guardState = { installed: [], hits: 0, subs: new WeakSet(), pairs: [], unsubs: [], ctx: null };
 
     function dbgEnabled() {
       try {
@@ -362,14 +367,14 @@ window.__ModuleLoader__.load({
       /* 分叉徽标 */
       '.dsh-ac-fork{margin:2px 2px 8px;padding:4px 10px;border-radius:999px;display:inline-block;',
       'font:11px/1.6 system-ui,sans-serif;color:var(--dsw-alias-brand-primary,#2f6bff);',
-      'background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
+      'background:rgba(47,107,255,.10);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
 
       /* 🔍 入口：与发送箭头同尺寸、右对齐、贴其上方 */
       '#dsh-ac-find{position:fixed;z-index:2147482000;display:flex;align-items:center;justify-content:center;',
       'border:0;border-radius:999px;cursor:pointer;padding:0;margin:0;',
       'width:var(--ac-find-size,32px);height:var(--ac-find-size,32px);',
       'left:var(--ac-find-left,16px);top:var(--ac-find-top,16px);',
-      'background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
+      'background:#f4f4f5;background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
       'color:var(--dsw-alias-label-secondary,#666);box-shadow:0 2px 10px rgba(0,0,0,.12);',
       'opacity:.55;transition:opacity .12s ease}',
       '#dsh-ac-find:hover,#dsh-ac-find[aria-pressed="true"]{opacity:1}',
@@ -379,7 +384,7 @@ window.__ModuleLoader__.load({
       '#dsh-ac-search{position:fixed;z-index:2147482001;display:none;align-items:center;gap:6px;',
       'right:var(--ac-q-right,60px);left:auto;top:var(--ac-q-top,16px);height:var(--ac-find-size,32px);',
       'padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-elevated,#fff);',
-      'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
+      'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.14);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
       '#dsh-ac-search .dsh-ac-q{border:0;outline:none;background:transparent;color:inherit;',
       'font:13px/1 system-ui,sans-serif;width:170px;padding:4px 2px}',
       '#dsh-ac-search .dsh-ac-count{font:11px/1 ui-monospace,Consolas,monospace;opacity:.65;min-width:34px;text-align:right}',
@@ -659,6 +664,30 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** 扫掉超出上限的旧会话槽位：dsh-ac-mem:* 不允许无限增长（当前会话永远保留）。 */
+    function sweepMem() {
+      let keys = [];
+      try {
+        const ls = window.localStorage;
+        for (let i = 0; i < ls.length; i += 1) {
+          const k = ls.key(i);
+          if (typeof k === 'string' && k.indexOf(MEM_PREFIX) === 0) keys.push(k);
+        }
+      } catch (err) { return 0; }
+      if (keys.length <= T.memCap) return 0;
+      keys.sort();
+      let removed = 0;
+      /* start() 时 S.memKey 尚未写入（要等首次 render→loadMem），这里必须自己算一次，
+         否则当前会话槽位会被当成旧槽位删掉，重载后用户显式钉住/展开目标静默丢失。 */
+      const current = MEM_PREFIX + (S.memKey || sessionKey());
+      for (let i = 0; i < keys.length - T.memCap; i += 1) {
+        if (keys[i] === current) continue;
+        try { window.localStorage.removeItem(keys[i]); removed += 1; } catch (err) { /* 没有就没有 */ }
+      }
+      DBG.counters.memSweep += removed;
+      return removed;
+    }
+
     /** 只写「当前会话真的存在」的展开目标：换会话时绝不把外来 id 写进新槽位。 */
     function saveMem() {
       if (S.cfg.memory !== true) return;
@@ -871,6 +900,13 @@ window.__ModuleLoader__.load({
 
     function flowVisible(flow) {
       try { return flow !== null && flow.getClientRects().length > 0; } catch (err) { return true; }
+    }
+
+    /** 只读版本：诊断用，不换宿主、不重挂观察器（resolveFlow 是写路径）。 */
+    function peekFlow() {
+      const cached = S.flow;
+      if (cached !== null && document.contains(cached) === true && hasRows(cached) === true && flowVisible(cached) === true) return cached;
+      return findFlow();
     }
 
     function resolveFlow() {
@@ -1228,7 +1264,9 @@ window.__ModuleLoader__.load({
 
     /* ---- 日期吸头：按 stamp 的日期段分组，幂等地插在每段第一行前面 ---- */
     function dayKeyOf(user) {
-      const stamp = user.getAttribute(ATTR.time) || '';
+      /* 折叠行有 ATTR.time 缓存；展开行会丢掉该属性 → 回落到行内时间文本，
+         否则跨天时最新一轮（默认展开）没有日期吸头。 */
+      const stamp = user.getAttribute(ATTR.time) || clockText(user);
       if (/^\d{4}-\d{2}-\d{2}[ ]/.test(stamp)) return stamp.slice(0, 10);
       return stamp === '' ? '' : 'u';
     }
@@ -1284,6 +1322,19 @@ window.__ModuleLoader__.load({
         if (key === '' || key === last) continue;
         last = key;
         wanted.push({ key: key, before: gs[i].items[0] });
+      }
+
+      /* 同一日期只允许一个吸头：历史渲染或外部 DOM 改动留下的重复节点在这里清掉 */
+      const seenKey = new Set();
+      for (let i = existing.length - 1; i >= 0; i -= 1) {
+        const key = existing[i].getAttribute(ATTR.day) || '';
+        if (key !== 'u' && seenKey.has(key)) {
+          if (existing[i].parentNode !== null) existing[i].parentNode.removeChild(existing[i]);
+          STATS.daysDel += 1;
+          existing.splice(i, 1);
+          continue;
+        }
+        seenKey.add(key);
       }
 
       const pool = new Map();
@@ -1386,9 +1437,14 @@ window.__ModuleLoader__.load({
       if (q === '') return out;
       for (let i = 0; i < gs.length; i += 1) {
         const parts = pick(gs[i]);
-        if (parts.user === null || parts.user.getAttribute(ATTR.line) !== '1') continue;
-        const text = String(parts.user.getAttribute(ATTR.text) || '').toLowerCase();
-        if (text.indexOf(q) >= 0) out.push(gs[i].id);
+        if (parts.user === null) continue;
+        const user = parts.user;
+        /* 折叠行才有 ATTR.text；展开行回落到气泡文本，否则一展开就从命中集合里消失。 */
+        let text = String(user.getAttribute(ATTR.text) || '');
+        if (text === '') {
+          try { text = summaryOf(user, bubbleOf(user)); } catch (err) { text = ''; }
+        }
+        if (text.toLowerCase().indexOf(q) >= 0) out.push(gs[i].id);
       }
       return out;
     }
@@ -1407,8 +1463,9 @@ window.__ModuleLoader__.load({
         if (parts.user === null) continue;
         const user = parts.user;
         if (q === '' || user.getAttribute(ATTR.line) !== '1') {
+          /* 展开行不隐藏（它是默认展开的那一轮），但仍要标出「当前命中」 */
           dropAttr(user, ATTR.filtered);
-          dropAttr(user, ATTR.hit);
+          if (gs[i].id === hitId) setAttr(user, ATTR.hit, '1'); else dropAttr(user, ATTR.hit);
           continue;
         }
         const on = list.indexOf(gs[i].id) >= 0;
@@ -1416,6 +1473,12 @@ window.__ModuleLoader__.load({
         if (gs[i].id === hitId) setAttr(user, ATTR.hit, '1'); else dropAttr(user, ATTR.hit);
       }
       updateCount(q, list);
+      /* 读屏播报用「第几个 / 共几个」，不再播内部 id；重绘不算变化，不重复播报 */
+      const say = q === '' ? '' : (list.length === 0 ? t('noMatch') : (S.matchIdx + 1) + '/' + list.length);
+      if (say !== S.lastSay) {
+        S.lastSay = say;
+        if (say !== '') announce(say);
+      }
     }
 
     function updateCount(q, list) {
@@ -1854,6 +1917,14 @@ window.__ModuleLoader__.load({
     function pinRowAt(row, ev) {
       if (S.cfg.pin !== true) return false;
       if (row.getAttribute(ATTR.pinable) !== '1') return false;
+      /* 选区落在该行内时不改钉住状态：拖选文字的落点不能当成点击钉子 */
+      let sel = null;
+      try { sel = window.getSelection ? window.getSelection() : null; } catch (err) { sel = null; }
+      if (sel !== null && sel.rangeCount > 0 && String(sel).length > 0) {
+        let node = null;
+        try { node = sel.getRangeAt(0).commonAncestorContainer; } catch (err) { node = null; }
+        if (node !== null && (row.contains(node) === true || node === row)) return false;
+      }
       let r = null;
       try { r = row.getBoundingClientRect(); } catch (err) { return false; }
       const x = ev.clientX - r.left;
@@ -1863,7 +1934,8 @@ window.__ModuleLoader__.load({
         if (bubble === null) return false;
         const br = bubble.getBoundingClientRect();
         const bx = ev.clientX - br.left;
-        return bx >= -2 && bx <= 30 && ev.clientY >= br.top && ev.clientY <= br.bottom;
+        /* 气泡 padding-left 是 24px：热区收在 [-8,20]，别把正文左缘当成钉子 */
+        return bx >= -8 && bx <= 20 && ev.clientY >= br.top && ev.clientY <= br.bottom;
       }
       const left = row.hasAttribute(ATTR.time) ? 132 : 12;
       return x >= left - 2 && x <= left + 24;
@@ -2253,6 +2325,7 @@ window.__ModuleLoader__.load({
       step('globals', installGlobals);
       step('style', ensureStyle);
       step('theme', applyTheme);
+      step('sweepMem', sweepMem);
       S.flow = step('findFlow', findFlow);
       if (S.flow !== null) step('adoptScroller', function () { adoptScroller(true); });
       S.started = true;
@@ -2352,6 +2425,7 @@ window.__ModuleLoader__.load({
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
       if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
       hidePreview();
+      try { removeWithdrawGuard(); } catch (err) { log('warn', 'guard teardown failed', err); }
       offAll();
       restoreDom();
       resetState();
@@ -2393,6 +2467,7 @@ window.__ModuleLoader__.load({
     function resetState() {
       S.expandedId = null;
       S.userFolded = false;
+      S.lastSay = '';
       S.seenIds = [];
       S.disjointSince = 0;
       S.lastTrackKey = '';
@@ -2461,6 +2536,7 @@ window.__ModuleLoader__.load({
       S.query = '';
       S.lastIdleSig = '';
       S.lastDaySig = '';
+      S.userFolded = false;
       S.text = new WeakMap();
       S.stamp = new WeakMap();
       hidePreview();
@@ -2470,7 +2546,7 @@ window.__ModuleLoader__.load({
      * 14. 诊断：report / audit / debug / 全局入口
      * ================================================================== */
     function report() {
-      const flow = resolveFlow();
+      const flow = peekFlow();
       const out = { flow: flow !== null, expandedId: S.expandedId, passes: DBG.counters.pass, turns: [] };
       if (flow === null) return out;
       const gs = groups(flow);
@@ -2493,7 +2569,7 @@ window.__ModuleLoader__.load({
     }
 
     function audit() {
-      const flow = resolveFlow();
+      const flow = peekFlow();
       const gs = flow === null ? [] : groups(flow);
       let rows = 0;
       let folded = 0;
@@ -2534,6 +2610,8 @@ window.__ModuleLoader__.load({
           S.cfg[k] = next[k];
         }
         saveCfg();
+        if (S.cfg.guard !== true) removeWithdrawGuard();
+        else if (S.started === true) installWithdrawGuard(guardState.ctx);
         S.lastIdleSig = '';
         applyTheme();
         if (S.started === true) safeRender(true);
@@ -2551,6 +2629,7 @@ window.__ModuleLoader__.load({
 
     const DBGAPI = {
       stats: STATS,
+      memKey: function () { return S.memKey || sessionKey(); },
       counters: DBG.counters,
       state: S,
       fmtTime: fmtTime,
@@ -2665,7 +2744,10 @@ window.__ModuleLoader__.load({
       get hits() { return guardState.hits; },
       install: function (ctx) { return installWithdrawGuard(ctx); },
       get kinds() { return GUARD_KINDS.slice(); },
+      get wrapped() { return guardState.pairs.length; },
     };
+
+    GUARD.remove = removeWithdrawGuard;
 
     function guardConversation(ctx) {
       const out = [];
@@ -2710,6 +2792,7 @@ window.__ModuleLoader__.load({
         return false;
       }
       if (guardState.installed.indexOf(kind) < 0) guardState.installed.push(kind);
+      guardState.pairs.push({ def: def, orig: orig });
       return true;
     }
 
@@ -2733,8 +2816,26 @@ window.__ModuleLoader__.load({
       return wrapped;
     }
 
+    /** 取消兜底：把 buildViewNode 还原成原函数并退订 refresh。stop()/guard:false 必须调用。 */
+    function removeWithdrawGuard() {
+      for (let i = 0; i < guardState.pairs.length; i += 1) {
+        const pair = guardState.pairs[i];
+        try { pair.def.buildViewNode = pair.orig; } catch (err) { log('warn', 'guard restore failed', err); }
+      }
+      guardState.pairs.length = 0;
+      guardState.installed.length = 0;
+      for (let i = 0; i < guardState.unsubs.length; i += 1) {
+        try { guardState.unsubs[i](); } catch (err) { /* 已退订 */ }
+      }
+      guardState.unsubs.length = 0;
+      guardState.subs = new WeakSet();
+      GUARD.active = false;
+      return true;
+    }
+
     function installWithdrawGuard(ctx) {
       try { window.__acWithdrawGuard = GUARD; } catch (err) { /* 只影响诊断 */ }
+      guardState.ctx = ctx === undefined ? null : ctx;
       if (S.cfg.guard !== true) return false;
       const conv = guardConversation(ctx);
       if (conv === null) return GUARD.active;
@@ -2744,9 +2845,10 @@ window.__ModuleLoader__.load({
         const events = conv.events;
         if (typeof events.subscribe === 'function' && !guardState.subs.has(conv)) {
           guardState.subs.add(conv);
-          events.subscribe(function () {
+          const un = events.subscribe(function () {
             try { wrapAll(conv); } catch (err) { /* 兜底不能反过来拖垮插件 */ }
           });
+          if (typeof un === 'function') guardState.unsubs.push(un);
         }
       } catch (err) {
         log('warn', 'guard subscribe failed', err);

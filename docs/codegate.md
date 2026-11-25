@@ -47,3 +47,40 @@ $env:CODEGATE_ALLOW_UNREVIEWED='1'; git commit ...
 - `evidenceIn` 只做子串匹配，`how` 写「见 .json」也能过，证据把关偏弱。
 - 事实层覆盖面：通用采集器不替代 `verify/harness.html` 的行为用例。
 - `.review/` 已被 `.gitignore` 忽略，判定摘要不随仓库存档，跨机复核需重跑。
+
+## 运行证据绑定（behavior / invariant 条目）
+
+账本条目分三类：`static`（可省略 `kind`）、`behavior`、`invariant`。后两类必须写 `runtime`，闸门会实际读取报告：
+
+```json
+{
+  "id": "REQ-22",
+  "kind": "behavior",
+  "statement": "…",
+  "acceptance": ["…"],
+  "evidence": ["rewrite/p3-core.js 的 adoptScroller", "reports/b8-2/report.json"],
+  "runtime": {
+    "report": "reports/b8-2/report.json",
+    "checks": ["intent-rebind-css-only"],
+    "command": "python %USERPROFILE%\\.dsh\\tools\\verify-page.py --root . --page verify/harness.html --scenario verify/scenarios/b8.json --out reports/b8-2"
+  }
+}
+```
+
+硬性约束：
+
+1. `runtime.report` 必须是仓库相对路径，且**逐字**作为独立条目出现在同一 `evidence` 数组里——写成「运行报告：`路径`」会被闸门判 FAIL（`must also be listed in evidence`）。
+2. `runtime.checks` 里的名字必须出现在报告的 `checks` 集合里且 `ok===true`；报告顶层必须是 `ok:true`。
+3. `verdict.verification[]` 每条对应一个带 runtime 的需求，字段为 `requirementId` / `command` / `exitCode` / `report` / `checks` / `reportSha256`（`requirementId` 必填，写成 `id` 会被判 `has no requirementId`）；`reportSha256` 是报告文件的 sha256，报告被覆盖后必须重写 verdict。
+4. `verdict.goal_coverage[]` 必须覆盖账本里**每个** id；有 runtime 的条目另需 `verification[]`，缺一条闸门 FAIL。
+5. 静态条目的 `goal_coverage[].how` 也必须引用账本里的某条 evidence（工具只做子串比对），写成「无运行报告」会被判 `cites no ledger evidence`。
+
+当前绑定（2026-11-25）：
+
+| 需求 | 类别 | 报告 | 报告 sha256（前 16 位） |
+| --- | --- | --- | --- |
+| REQ-1/2/3/4/6/7/8/10/11/12/13/14 | behavior / invariant | `reports/pin-fresh-b8-3/report.json` | `63bdcb3af1e88db3` |
+| REQ-16/17/18/19/20/21 | behavior / invariant | `reports/batch2-b8-3/report.json` | `a2ec60221355fdc0` |
+| REQ-22 | behavior | `reports/b8-2/report.json` | `a4ad38d58552ef6a` |
+
+仍未绑定运行报告的条目：REQ-5（闸门接线，静态）、REQ-9（hover 预览只在 `a.json` 场景）、REQ-15（paint 逐级容错，靠多场景间接覆盖）。这三条现在无法被 `--check` 逐条验，补报告前不得当作已机器验证。

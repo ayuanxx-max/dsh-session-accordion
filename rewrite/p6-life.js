@@ -281,6 +281,7 @@
       }
       if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
       hidePreview();
       offAll();
       restoreDom();

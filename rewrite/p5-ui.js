@@ -430,9 +430,25 @@
       S.previewFor = null;
       S.previewPending = null;
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
     }
 
-    function findFoldRow(node) {
+    /* 离开折叠行不立刻收：给一个静态延时，鼠标在这段内回到行上或移到气泡里就取消关闭 */
+    function scheduleHidePreview() {
+      if (S.previewFor === null) return;
+      if (S.previewHideTimer !== 0) return;
+      S.previewHideTimer = setTimeout(function () {
+        S.previewHideTimer = 0;
+        hidePreview();
+      }, T.previewHide);
+    }
+
+    function cancelHidePreview() {
+      if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
+    }
+
+
+        function findFoldRow(node) {
       let el = node;
       for (let depth = 0; el !== null && el.nodeType === 1 && depth < 6; depth += 1, el = el.parentElement) {
         if (el.hasAttribute(ATTR.line) && el.getAttribute(ATTR.line) === '1') return el;
@@ -445,7 +461,14 @@
       if (S.cfg.timeline !== true) return;
       if (Date.now() < S.quietUntil) { DBG.counters.pvSupp += 1; return; }
       const row = findFoldRow(ev.target);
-      if (row === null || row === S.previewFor) return;
+      if (row === null) return;
+      cancelHidePreview();
+      if (row === S.previewFor) {
+        /* 回到已显示的这一行：取消尚未触发的换行预览，否则 160ms 后会把别行的内容顶上来 */
+        if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+        S.previewPending = null;
+        return;
+      }
       if (S.previewTimer !== 0) clearTimeout(S.previewTimer);
       S.previewPending = row;
       S.previewTimer = setTimeout(function () {
@@ -458,8 +481,10 @@
       const row = findFoldRow(ev.target);
       if (row === null) return;
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
-      if (row === S.previewFor) hidePreview();
       S.previewPending = null;
+      /* 无条件排程：离开 A、没到 160ms 就进了 B 又立刻离开 B 时，也必须有隐藏计时，
+         否则气泡会以 A 的内容常驻（scheduleHidePreview 内部对 previewFor===null 早退） */
+      if (S.previewFor !== null) scheduleHidePreview();
     }
 
     /* ---- 图钉 / 行切换 ------------------------------------------------ */

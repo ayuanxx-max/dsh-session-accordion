@@ -948,17 +948,46 @@ var checks = {
   },
   hoverPreview: function () {
     var gs = groups();
-    var row = userOf(gs[0]);
-    row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    var rowA = userOf(gs[0]);         /* 最早一轮默认折叠 */
+    var rowB = userOf(gs[1]);
+    var textA = rowA.getAttribute('data-ac-text') || '';
+    rowA.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
     return wait(260).then(function () {
       var el = document.getElementById('dsh-ac-preview');
       var shown = el !== null && el.style.display === 'block';
       var text = el === null ? '' : el.textContent;
-      row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
-      return wait(80).then(function () {
+      /* 1) 真实路径：离开折叠行到页面其它地方，同刻仍可见（延时未到） */
+      rowA.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+      var stillShown = el !== null && el.style.display === 'block';
+      return wait(300).then(function () {
         var hidden = document.getElementById('dsh-ac-preview');
-        return { ok: shown && text.length > 0 && (hidden === null || hidden.style.display === 'none'),
-                 detail: { shown: shown, text: text.slice(0, 40), hiddenAfter: hidden === null || hidden.style.display === 'none' } };
+        var closed = hidden === null || hidden.style.display === 'none';
+        /* 2) A -> 未到 160ms 进入 B -> 立刻离开 B：不得留屏 */
+        rowA.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+        return wait(240).then(function () {
+          rowA.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+          rowB.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          rowB.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+          return wait(320).then(function () {
+            var leftover = document.getElementById('dsh-ac-preview');
+            var noStuck = leftover === null || leftover.style.display === 'none';
+            /* 3) A 显示中 -> 进 B -> 立刻回 A：不得把 B 的内容顶上来 */
+            rowA.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+            return wait(240).then(function () {
+              rowA.dispatchEvent(new MouseEvent('mouseout', { bubbles: true, relatedTarget: document.body }));
+              rowB.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+              rowA.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+              return wait(320).then(function () {
+                var el3 = document.getElementById('dsh-ac-preview');
+                var keepA = el3 !== null && el3.style.display === 'block' &&
+                  el3.textContent.indexOf(textA.slice(0, 12)) >= 0;
+                return { ok: shown && text.length > 0 && stillShown && closed && noStuck && keepA,
+                         detail: { shown: shown, text: text.slice(0, 40), stillShown: stillShown, closed: closed,
+                                   noStuck: noStuck, keepA: keepA } };
+              });
+            });
+          });
+        });
       });
     });
   },

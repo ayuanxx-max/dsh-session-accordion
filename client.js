@@ -68,7 +68,8 @@ window.__ModuleLoader__.load({
     const T = {
       scrollQuiet: 160,      // 滚动后静默窗口：不弹预览、不换展开目标
       adoptThrottle: 400,    // adoptScroller 上溯限频
-      previewDelay: 160,     // hover 预览延时
+      previewDelay: 160,     // hover 预览出现延时
+      previewHide: 140,      // hover 预览离开后关闭延时（可回退取消）
       freshHold: 200,        // data-ac-fresh 保留
       motionRetry: 70,       // 动效门重试间隔
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行
@@ -133,6 +134,7 @@ window.__ModuleLoader__.load({
       previewFor: null,
       previewTimer: 0,
       previewPending: null,
+      previewHideTimer: 0,
       lastDaySig: '',
       lastForkSig: '',
       hiddenSince: 0,
@@ -1691,9 +1693,25 @@ window.__ModuleLoader__.load({
       S.previewFor = null;
       S.previewPending = null;
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
     }
 
-    function findFoldRow(node) {
+    /* 离开折叠行不立刻收：给一个静态延时，鼠标在这段内回到行上或移到气泡里就取消关闭 */
+    function scheduleHidePreview() {
+      if (S.previewFor === null) return;
+      if (S.previewHideTimer !== 0) return;
+      S.previewHideTimer = setTimeout(function () {
+        S.previewHideTimer = 0;
+        hidePreview();
+      }, T.previewHide);
+    }
+
+    function cancelHidePreview() {
+      if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
+    }
+
+
+        function findFoldRow(node) {
       let el = node;
       for (let depth = 0; el !== null && el.nodeType === 1 && depth < 6; depth += 1, el = el.parentElement) {
         if (el.hasAttribute(ATTR.line) && el.getAttribute(ATTR.line) === '1') return el;
@@ -1706,7 +1724,14 @@ window.__ModuleLoader__.load({
       if (S.cfg.timeline !== true) return;
       if (Date.now() < S.quietUntil) { DBG.counters.pvSupp += 1; return; }
       const row = findFoldRow(ev.target);
-      if (row === null || row === S.previewFor) return;
+      if (row === null) return;
+      cancelHidePreview();
+      if (row === S.previewFor) {
+        /* 回到已显示的这一行：取消尚未触发的换行预览，否则 160ms 后会把别行的内容顶上来 */
+        if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+        S.previewPending = null;
+        return;
+      }
       if (S.previewTimer !== 0) clearTimeout(S.previewTimer);
       S.previewPending = row;
       S.previewTimer = setTimeout(function () {
@@ -1719,8 +1744,10 @@ window.__ModuleLoader__.load({
       const row = findFoldRow(ev.target);
       if (row === null) return;
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
-      if (row === S.previewFor) hidePreview();
       S.previewPending = null;
+      /* 无条件排程：离开 A、没到 160ms 就进了 B 又立刻离开 B 时，也必须有隐藏计时，
+         否则气泡会以 A 的内容常驻（scheduleHidePreview 内部对 previewFor===null 早退） */
+      if (S.previewFor !== null) scheduleHidePreview();
     }
 
     /* ---- 图钉 / 行切换 ------------------------------------------------ */
@@ -2241,6 +2268,7 @@ window.__ModuleLoader__.load({
       }
       if (S.timer !== 0) { clearTimeout(S.timer); S.timer = 0; }
       if (S.previewTimer !== 0) { clearTimeout(S.previewTimer); S.previewTimer = 0; }
+      if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
       hidePreview();
       offAll();
       restoreDom();

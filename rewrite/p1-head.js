@@ -68,7 +68,8 @@ window.__ModuleLoader__.load({
     const T = {
       scrollQuiet: 160,      // 滚动后静默窗口：不弹预览、不换展开目标
       adoptThrottle: 400,    // adoptScroller 上溯限频
-      previewDelay: 160,     // hover 预览延时
+      previewDelay: 160,     // hover 预览出现延时
+      previewHide: 140,      // hover 预览离开后关闭延时（可回退取消）
       freshHold: 200,        // data-ac-fresh 保留
       motionRetry: 70,       // 动效门重试间隔
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行
@@ -133,6 +134,7 @@ window.__ModuleLoader__.load({
       previewFor: null,
       previewTimer: 0,
       previewPending: null,
+      previewHideTimer: 0,
       lastDaySig: '',
       lastForkSig: '',
       hiddenSince: 0,

@@ -1,6 +1,6 @@
 # dsh-session-accordion · 自检契约（从 harness.html 提取）
 
-来源：`verify/harness.html`（1770 行）+ `verify/scenarios/*.json` + `docs/feature-map.md`（仅对照场景-断言）。
+来源：`verify/harness.html`（2219 行）+ `verify/scenarios/*.json` + `docs/feature-map.md`（仅对照场景-检查项）。
 用途：不看自检页也能照此重写插件。所有阈值照源码复述；无法确定即标 `UNKNOWN`。
 
 > 计数修正：`var checks`（L322–1744）内共 **55** 个 check，不是 ~71。
@@ -9,7 +9,7 @@
 
 ---
 
-## 0. 运行模型（读断言前必须知道）
+## 0. 运行模型（读检查项前必须知道）
 
 - 页面结构：`#scroll > [data-slot="conversation.chat.flow"]#flow > 每轮两个兄弟节点`：
   过程节点 `[data-chat-turn=id][data-chat-flow-kind="turn-process"] > button[aria-expanded]`，
@@ -20,7 +20,7 @@
   `helpers.rerender(ids)`：清空 flow 并用**同一批 id** 重建，**不调** `__acForget`（L220–225）。
 - `env`：`window.__ModuleLoader__.load` 直接执行 `client.js` 的 factory 并 `apply(__mockCtx)`（L114–126）。
 - 判分：每个 check 返回 `{ok, detail}` 或 Promise；`ok===true` 才算过。
-- 帧时序：DOM 变更由 MutationObserver + rAF 收尾 → 凡"新增/重建后再读"的断言，都要等 ≥2 帧或等 ms 延时（逐条注明）。
+- 帧时序：DOM 变更由 MutationObserver + rAF 收尾 → 凡"新增/重建后再读"的检查项，都要等 ≥2 帧或等 ms 延时（逐条注明）。
 - 启动：L1753–1768 轮询 `#dsh-auto-collapse-style`，最多 40 次 ×25ms，然后 `seed(6)`；插件必须在该窗口内装上样式表。
 
 ---
@@ -214,7 +214,7 @@
 ### 41. keyboardEsc · L1285–1302
 - setup：`replaceSession(['g1','g2','g3'])`；wait **320**；`gs[0]` 焦点；派发 `keydown 'j'`；再对 `body` 派发 `keydown Escape`；wait **260**。
 - pass：`movedTo && open===0 && live!==null && live.textContent.length>0`
-  （`movedTo` = `document.activeElement === userOf(gs[1])`；`open` = 展开数须为 0；`live` = `#dsh-ac-live`；**未断言 `role="status"`**）。
+  （`movedTo` = `document.activeElement === userOf(gs[1])`；`open` = 展开数须为 0；`live` = `#dsh-ac-live`；**未检查项 `role="status"`**）。
 
 ### 42. guardInstalled · L1303–1309
 - setup：读 `window.__acWithdrawGuard`。
@@ -241,7 +241,7 @@
 
 ### 47. zzProbe · L1423–1458
 - setup：`seed(60,6)`；同一套代理，但只统计"节点在 flow 内且 `closest('[data-chat-turn]')` 非空"的读取，并按 `kind:className | 栈2行` 聚合；wait **700**；`__acConfig({pin:true})`；wait **300**；`steps=[150,220,260]`，每步 wait **100**。
-- pass：**恒 `ok:true`**；detail 给计数前 8 名（定位热点的探针，不是断言）。
+- pass：**恒 `ok:true`**；detail 给计数前 8 名（定位热点的探针，不是检查项）。
 
 ### 48. pinSyncReads · L1464–1505
 - setup：`seed(40,4)`；wait **600**；`run(false)`/`run(true)` 各两趟取 `min`；每趟 measure 内做 **3** 次 `lastBubble.appendChild(' · tokenN')`，每次 wait **120**。
@@ -314,7 +314,7 @@
 
 ---
 
-## 3. DOM/global 契约（断言实际读取的东西）
+## 3. DOM/global 契约（检查项实际读取的东西）
 
 ### 3.1 行级属性（写在 `[data-chat-turn]` 节点上）
 
@@ -346,7 +346,7 @@
 | `#dsh-ac-find` | 搜索入口，只在有轮次时存在；与 `#mock-send` 同尺寸（±1）右对齐（±1）、贴其上方 `0..16px` |
 | `#dsh-ac-search` | 搜索框；打开时 inline `style.display==='flex'`，位于入口左侧 ≤40px、同一行 ±3；内含 `.dsh-ac-q`（输入）、`.dsh-ac-count`（文本 `1/1`）、`.dsh-ac-close` |
 | `#dsh-ac-preview` | 悬停预览；`display:'block'` 显示、`'none'` 或不存在为隐藏；文本非空 |
-| `#dsh-ac-live` | 必须存在且 `textContent` 非空（Escape 之后）；**未断言 `role="status"`** |
+| `#dsh-ac-live` | 必须存在且 `textContent` 非空（Escape 之后）；**未检查项 `role="status"`** |
 | `.dsh-ac-pin` | 每个可钉行 ≤1 个；带 `data-ac-for=<turn id>`；必须在某个 `[data-chat-turn]` 内；不得为嵌套行 `nested-proc` 生成；`__acStop()` 后为 0 |
 | `.dsh-ac-fork` | 分叉 chip，文本匹配 `/L2/`；sidebar 撤掉后必须消失 |
 | `[class*="_bubble"]` | 消息气泡，用户行内必须有；文本/几何/`padding-left` 都从它读 |
@@ -367,7 +367,7 @@
 | `__acDebug` | 函数，且 `__acDebug.apply(bool)` 同步跑一趟；`.stats = {passes, skipped, writes}`；`.fmtTime(ms) → 'YYYY-MM-DD HH:MM'` |
 | `__acWithdrawGuard` | `{active:true, installed:['system-message','request-prompt',...], hits}` |
 | `__acErrors` | 必须为空数组（插件装载不得抛） |
-| `__acWarns` | 只进 detail，不断言（允许 warn） |
+| `__acWarns` | 只进 detail，不检查项（允许 warn） |
 | `__ModuleLoader__.loaded` | 必须含 `'dsh-session-accordion'` |
 | `window.__check` / `__h` / `__bar` | harness 暴露给 runner 的入口，插件不涉及 |
 
@@ -377,7 +377,7 @@
 
 ### 4.1 是否允许写 `scrollTop`：**完全禁止**
 
-`noScrollWrites`（L416–442）把 `Element.prototype.scrollTop` 的 setter 全局替换后统计，断言原文：
+`noScrollWrites`（L416–442）把 `Element.prototype.scrollTop` 的 setter 全局替换后统计，检查项原文：
 
 ```js
 return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: writes.length } };
@@ -413,8 +413,8 @@ return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: write
 ## 5. 未确定 / 陷阱清单
 
 - **UNKNOWN**：`maxWorstFrameMs` / `maxLongTaskWorstMs` 的比较代码不在本页（harness 只提供 `window.__metrics`）。
-- **未断言**：`#dsh-ac-live` 的 `role="status"`（`keyboardEsc` 只查存在 + 文本非空）。
-- **未断言**：`data-ac-fresh`、`data-ac-pinbox`、`data-ac-pos`、`data-ac-on` —— `data-ac-on` 只由 `pinOf()` 合成返回（来自 `data-ac-pinned`），**不是** DOM 契约。
+- **未检查项**：`#dsh-ac-live` 的 `role="status"`（`keyboardEsc` 只查存在 + 文本非空）。
+- **未检查项**：`data-ac-fresh`、`data-ac-pinbox`、`data-ac-pos`、`data-ac-on` —— `data-ac-on` 只由 `pinOf()` 合成返回（来自 `data-ac-pinned`），**不是** DOM 契约。
 - **恒真**：`dbg2`、`zzProbe` 永远 `ok:true`；只产出 detail。
 - `hoverPreview` 只要求预览文本非空，**不**比对问题原文。
 - `stopRestores` 与 `stopClearsChrome` 都在 `__acStop()` 后立刻 `dispatchEvent(resize)`，即**停用后不得有延迟任务把 UI 复活**。
@@ -424,7 +424,7 @@ return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: write
 
 ## 附录 B · v4 实现变化（契约本身未改）
 
-- 🔍 入口在「无轮次（首页 / 空会话）」时被**移除**而不是隐藏：`find-only-on-session` 断言
+- 🔍 入口在「无轮次（首页 / 空会话）」时被**移除**而不是隐藏：`find-only-on-session` 检查项
   `document.getElementById('dsh-ac-find') === null` 且 `--ac-find-right` 为空串。
 - 空闲扫描 1 000 ms；仍走签名快速返回，`idle-skip` 的「3 400 ms 内多跑 ≤1 趟」预算不变。
 - 滚动静默窗口内不改判展开目标（`scroll-jank` / `scroll-up-keeps-expansion` 依赖此条）；

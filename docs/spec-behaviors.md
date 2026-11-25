@@ -1,5 +1,7 @@
 # spec-behaviors — 行为清单（供重写实现，不读原源码）
 
+> [!warning] 适用范围：本文的部分章节记录 1.x–2.x（`@local/auto-collapse` 血统）的内部结构，其中 `startSampler()` 的 rAF 自我续命、`idleTick()` 的 `setInterval(1500)` 在 3.x 已全部移除——3.x 是静态实现（事件驱动 + 单次 `setTimeout(0)` 合帧，无自调度）。当前行为以 `client.js` 与 `docs/feature-map.md` 为准；本文只作历史参考。
+
 对象：`client.js` 3.1.2（2,485 行，单 IIFE，`window.__ModuleLoader__.load({ id: 'dsh-session-accordion', factory() {...} })`）。
 导出 `{ inject: [], apply(ctx) }`：`apply` 里 `start()`；若 `ctx.effect` 存在则注册清理回调 `() => stop()`（`disposeHooked` 只注册一次，注册抛错回滚标志）；再 `installWithdrawGuard(ctx)`。`index.js` 只有空的 `apply()`，`cordis.patch.yml` 只负责把 bundle 装进 profile，`dsh.client` = `{ platform: 'web', immediately: true, inject: [] }`。
 全文件**没有** `'use strict'`：`lastPinFlow` / `lastPinRows`（`applyInner` 尾部与 `quietNow` 早退分支各赋一次）是**隐式全局** `window.*`，从未 `let` 声明；重写时声明为模块内 `let` 即可，行为等价。

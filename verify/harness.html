@@ -80,7 +80,7 @@ window.__metrics = (function () {
 window.__acErrors = [];
 window.__acWarns = [];
 
-/* 假 uiConversation：只为让 2026-11-04 的 withdraw 兜底真的装上并被断言。
+/* 假 uiConversation：只为让 2026-11-04 的 withdraw 兜底真的装上并被校验。
    两个 Definition 都模拟内核缺陷：chat 已物化，buildViewNode 仍返回 null。 */
 function makeFakeConversation() {
   var defs = new Map();
@@ -235,7 +235,7 @@ var helpers = {
 };
 
 /* ------------------------------------------------------------------ *
- * 4) 断言（返回 {ok, detail}，由 verify-page.py 统一收集）
+ * 4) 检查项（返回 {ok, detail}，由 verify-page.py 统一收集）
  * ------------------------------------------------------------------ */
 function groups() {
   var all = flow.querySelectorAll('[data-chat-turn]');
@@ -253,7 +253,7 @@ function procOf(g) {
   return null;
 }
 /* 📌 现在是“画”的（行内背景图 + data-ac-pinable/pinned 属性），DOM 里没有按钮节点。
-   这里合成一个等价对象给断言用；它同时校验行上确实挂了属性。位置按 CSS 常量推算：
+   这里合成一个等价对象给检查项用；它同时校验行上确实挂了属性。位置按 CSS 常量推算：
    有时间戳的行 100px 起 22px，没有时间戳的行 12px 起，纵向与行等高居中。 */
 function pinOf(user) {
   if (!user) return null;
@@ -330,7 +330,7 @@ function pinCount() {
 var checks = {
   prependHold: function () {
     /* 上翻加载更早：应用先插行、再按它自己的测量补偏移。这段窗口里我们一个字的高度都不改。
-       断言：① 插进来的更早轮次在窗口内还没折；② 视口留在原地（不往下跳）；
+       检查项：① 插进来的更早轮次在窗口内还没折；② 视口留在原地（不往下跳）；
              ③ 窗口过后照常折成一行。 */
     helpers.seed(4, 3);
     return wait(600).then(function () {
@@ -396,7 +396,7 @@ var checks = {
     return { ok: opened && closed && isHidden(p), detail: { opened: opened, closed: closed } };
   },
   /* 点开一条旧轮次 → 追加新轮次 → 旧轮次必须被折叠回去。DOM 变更走 MutationObserver + rAF，
-     所以断言要等两帧，不能同步读。 */
+     所以检查项要等两帧，不能同步读。 */
   newTurnFoldsPrevious: function () {
     var gs = groups();
     var first = gs[0], firstProc = procOf(first);
@@ -744,7 +744,7 @@ var checks = {
   poisonRow: function () {
     /* 一行读属性就抛异常（应用重建 / 扩展插件改过结构时真会发生）：
        这一行可以跳过，但整趟不许中断 —— 其余行照旧折叠。
-       注意：断言不能再走 harness 自己的 groups()（它也读属性），只数原生属性选择器。 */
+       注意：检查项不能再走 harness 自己的 groups()（它也读属性），只数原生属性选择器。 */
     helpers.seed(4);
     return wait(320).then(function () {
       var flow = document.querySelector('[data-slot="conversation.chat.flow"]');
@@ -1367,7 +1367,7 @@ var checks = {
    * ------------------------------------------------------------------ */
   pinFreshStable: function () {
     /* 新发出去的一条是“展开”的，按契约它本来就没有图钉；图钉出现在上一条刚被折叠成行的轮次上。
-       断言：新轮次到达后，折叠行的图钉在头 3 帧内出现，之后 48 帧里相对行的偏移不抖。 */
+       检查项：新轮次到达后，折叠行的图钉在头 3 帧内出现，之后 48 帧里相对行的偏移不抖。 */
     helpers.seed(3, 3);
     return wait(340).then(function () {
       helpers.addTurn('fresh', '刚发出去的一条新问题，用来验证图钉是否立刻出现、并且不挪位置');
@@ -2249,7 +2249,7 @@ window.__bar = function (text) { document.getElementById('bar').textContent = te
 </script>
 <script src="../client.js"></script>
 <script>
-  /* 等插件装完 style + observer 再开放断言 */
+  /* 等插件装完 style + observer 再开放检查项 */
   (function () {
     var tries = 0;
     (function tick() {

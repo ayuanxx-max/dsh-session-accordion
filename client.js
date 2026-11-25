@@ -20,7 +20,7 @@ window.__ModuleLoader__.load({
   factory: function () {
     'use strict';
 
-    /* 跨闭包单例：插件被加载两次（profile 与 link: 同存、HMR 重载）时第二个实例彻底不装，
+    /* 跨闭包单例：插件被加载两次（profile 与 link: 同存、HMR 重载）时第二个实例完全不装，
        否则两个观察器会互相对折，而 window.__acStop() 只能停掉后一个。 */
     if (window.__acOwner === true) {
       return { inject: [], apply: function () {} };
@@ -71,8 +71,7 @@ window.__ModuleLoader__.load({
       previewDelay: 160,     // hover 预览出现延时
       /* hover 预览离开后关闭延时（可回退取消） */
       previewHide: 140,
-      /* 会话记忆槽位上限（dsh-ac-mem:*）；最坏残留 memCap+1——当前会话槽位永不被删 */
-      memCap: 24,      // hover 预览离开后关闭延时（可回退取消）
+      memCap: 24,   /* 会话记忆槽位上限（dsh-ac-mem:*）；最坏残留 memCap+1，当前会话槽位永不被删 */
       freshHold: 200,        // data-ac-fresh 保留
       motionRetry: 70,       // 动效门重试间隔
       motionMax: 1500,       // 动效门最长等待，超时视为卡死放行

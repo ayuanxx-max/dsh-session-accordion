@@ -1993,6 +1993,134 @@ checks.startBeforeMount = function () {
   });
 };
 
+function dbgCount(name) {
+  try {
+    var d = window.__acDebug;
+    var c = d && d.counters;
+    if (typeof c === 'function') c = c();
+    return c && typeof c[name] === 'number' ? c[name] : -1;
+  } catch (err) { return -1; }
+}
+
+checks.scrollerRebind = function () {
+  var body = document.body;
+  var old = document.getElementById('scroll');
+  helpers.seed(12, 3);
+  return wait(420).then(function () {
+    var s2 = document.createElement('div');
+    s2.id = 'scroll2';
+    s2.style.cssText = 'height:300px;overflow:auto';
+    body.appendChild(s2);
+    s2.appendChild(flow);
+    old.style.display = 'none';
+    return wait(640).then(function () {
+      s2.dispatchEvent(new Event('scroll'));
+      return wait(150).then(function () {
+        var before = dbgCount('wheel');
+        s2.dispatchEvent(new WheelEvent('wheel', { bubbles: false }));
+        return wait(150).then(function () {
+          var after = dbgCount('wheel');
+          old.appendChild(flow);
+          old.style.display = '';
+          if (s2.parentNode) s2.parentNode.removeChild(s2);
+          old.dispatchEvent(new Event('scroll'));
+          return { ok: before >= 0 && after === before + 1, detail: { before: before, after: after } };
+        });
+      });
+    });
+  });
+};
+
+checks.previewAfterToggle = function () {
+  helpers.seed(4, 3);
+  return wait(340).then(function () {
+    var row = userOf(groups()[0]);
+    if (!row) return { ok: false, detail: 'no row' };
+    row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+    return wait(220).then(function () {
+      var b = document.getElementById('dsh-ac-preview');
+      var shown = b !== null && b.style.display === 'block';
+      row.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+      return wait(260).then(function () {
+        var a = document.getElementById('dsh-ac-preview');
+        var still = a !== null && a.style.display === 'block';
+        return { ok: shown && still === false, detail: { shown: shown, stillShown: still } };
+      });
+    });
+  });
+};
+
+checks.hiddenStaleFlow = function () {
+  helpers.seed(3, 3);
+  return wait(340).then(function () {
+    var wrap = document.createElement('div');
+    wrap.id = 'pane2';
+    wrap.style.display = 'none';
+    var f2 = document.createElement('div');
+    f2.setAttribute('data-slot', 'conversation.chat.flow');
+    for (var i = 1; i <= 3; i += 1) f2.appendChild(buildTurn('g' + i, '另一会话 g' + i, fmt(i), 3));
+    wrap.appendChild(f2);
+    document.getElementById('scroll').appendChild(wrap);
+    return wait(320).then(function () {
+      flow.style.display = 'none';
+      wrap.style.display = 'block';
+      return wait(620).then(function () {
+        try { window.__acDebug.apply(true); } catch (err) { /* 旧构建没有 apply */ }
+        return wait(260).then(function () {
+        var folded = f2.querySelectorAll('[data-ac-line="1"]').length;
+        wrap.style.display = 'none';
+        flow.style.display = '';
+        if (wrap.parentNode) wrap.parentNode.removeChild(wrap);
+        return { ok: folded === 2, detail: { folded: folded } };
+        });
+      });
+    });
+  });
+};
+
+checks.searchClosesOnEmpty = function () {
+  helpers.seed(4, 3);
+  return wait(340).then(function () {
+    window.__acSearch(true);
+    var input = document.querySelector('.dsh-ac-q');
+    if (input !== null) { input.value = '问题'; input.dispatchEvent(new Event('input', { bubbles: true })); }
+    return wait(220).then(function () {
+      flow.innerHTML = '';
+      return wait(420).then(function () {
+        var box = document.getElementById('dsh-ac-search');
+        var hidden = box === null || box.style.display === 'none';
+        return { ok: hidden, detail: { hidden: hidden, display: box === null ? 'null' : box.style.display } };
+      });
+    });
+  });
+};
+
+checks.scrollerRebindFast = function () {
+  var old = document.getElementById('scroll');
+  helpers.seed(12, 3);
+  return wait(120).then(function () {
+    var s2 = document.createElement('div');
+    s2.id = 'scroll2';
+    s2.style.cssText = 'height:300px;overflow:auto';
+    document.body.appendChild(s2);
+    s2.appendChild(flow);
+    old.style.display = 'none';
+    return wait(90).then(function () {
+      s2.dispatchEvent(new Event('scroll'));
+      var before = dbgCount('wheel');
+      s2.dispatchEvent(new WheelEvent('wheel', { bubbles: false }));
+      return wait(140).then(function () {
+        var after = dbgCount('wheel');
+        old.appendChild(flow);
+        old.style.display = '';
+        if (s2.parentNode) s2.parentNode.removeChild(s2);
+        old.dispatchEvent(new Event('scroll'));
+        return { ok: before >= 0 && after === before + 1, detail: { before: before, after: after } };
+      });
+    });
+  });
+};
+
 window.__check = checks;
 window.__bar = function (text) { document.getElementById('bar').textContent = text; };
 </script>

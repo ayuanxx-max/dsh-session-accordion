@@ -25,12 +25,19 @@
       try { return flow !== null && flow.querySelector !== undefined && flow.querySelector(ITEM_SEL) !== null; } catch (err) { return false; }
     }
 
+    function flowVisible(flow) {
+      try { return flow !== null && flow.getClientRects().length > 0; } catch (err) { return true; }
+    }
+
     function resolveFlow() {
-      /* 缓存的流必须「还在文档里」且「真的装着 turn 行」；否则重找。
-         应用换会话可能留下一个隐藏的旧容器，只判 contains 会让折叠永远画在看不见的树上。 */
-      if (S.flow !== null && document.contains(S.flow) && hasRows(S.flow)) return S.flow;
+      /* 缓存的流必须「还在文档里」「真的装着 turn 行」「可见」；否则重找。
+         应用换会话常把旧容器 display:none 留着且行仍在——只判 contains/hasRows
+         会把折叠全部画在看不见的树上，可见会话一个 data-ac-line 都写不上。 */
+      const cached = S.flow;
+      const cachedOk = cached !== null && document.contains(cached) && hasRows(cached);
+      if (cachedOk && flowVisible(cached)) return cached;
       const flow = findFlow();
-      if (flow === null) return null;
+      if (flow === null) return cachedOk ? cached : null;
       const moved = S.flow !== flow;
       S.flow = flow;
       if (moved && S.started === true && S.disposed !== true) {
@@ -173,7 +180,14 @@
       /* 会话身份：键变了才重读记忆（换会话、__acForget 后都会变） */
       let key = S.memKey;
       try { key = sessionKey(); } catch (err) { key = S.memKey; }
-      if (key !== S.memKey) loadMem(force === true, key);
+      if (key !== S.memKey) {
+        /* 会话身份变了：先把当前 ids 交给 loadMem 校验记忆里的展开目标（否则永远用上一趟的列表，恢复不可达），
+           同时收起跨会话残留的悬停预览。 */
+        S.pendingIds = ids;
+        try { hidePreview(); } catch (err) { /* 预览未定义时忽略 */ }
+        loadMem(force === true, key);
+        S.pendingIds = null;
+      }
 
       const firstId = ids.length === 0 ? null : ids[0];
       const prepended = detectPrepend(flow, firstId);
@@ -228,9 +242,6 @@
         saveMem();
         return false;
       }
-      S.lastIdleSig = sig;
-      S.lastDaySig = daySig;
-
       DBG.counters.pass += 1;
       STATS.passes += 1;
       /* 只在报 prepend 的这趟抓锚点（既有契约：滚动期间的普通渲染趟不写 scrollTop）。
@@ -239,12 +250,21 @@
 
       S.applyDepth += 1;
       try {
-        paint(flow, gs, openId);
+        const failed = paint(flow, gs, openId);
+        if (failed === 0) {
+          S.lastIdleSig = sig;
+          S.lastDaySig = daySig;
+        } else {
+          /* 有行没写成功：签名作废，下一趟必须重试，别让去重把半折叠状态固化。 */
+          S.lastIdleSig = '';
+          log('warn', 'apply partial', failed);
+        }
         if (anchor !== null) {
           settleAnchor(anchor);
           armShell(anchor);
         }
       } catch (err) {
+        S.lastIdleSig = '';
         log('warn', 'apply failed', err);
       } finally {
         S.applyDepth -= 1;
@@ -266,12 +286,21 @@
     let logged = false;
 
     function paint(flow, gs, openId) {
-      for (let i = 0; i < gs.length; i += 1) paintGroup(gs[i], gs, openId, i === gs.length - 1);
+      let failed = 0;
+      for (let i = 0; i < gs.length; i += 1) {
+        try {
+          paintGroup(gs[i], gs, openId, i === gs.length - 1);
+        } catch (err) {
+          /* 单行出错只丢这一行：不让后面的行停在展开态，也不让异常冒到整趟。 */
+          failed += 1;
+        }
+      }
       applyDays(flow, gs);
       paintPins(flow, gs);
       applyFork(flow);
       applyFilter(gs);
       paintChrome(gs, flow);
+      return failed;
     }
 
     function paintGroup(group, gs, openId, isNewest) {

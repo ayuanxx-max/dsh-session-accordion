@@ -123,6 +123,7 @@ window.__ModuleLoader__.load({
       diagStore: 'unknown',
       host: null,
       hostBound: false,
+      keyBound: false,
       adoptAt: 0,
       chatScroller: null,
       /* 动效门 / 加载更早 */

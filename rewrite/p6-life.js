@@ -44,9 +44,10 @@
       DBG.counters.mut += 1;
       let rowChanged = false;
       let textTouched = false;
+      let softChanged = false;
       for (let i = 0; i < records.length; i += 1) {
         const rec = records[i];
-        if (rec.type === 'attributes') { rowChanged = true; break; }
+        if (rec.type === 'attributes') { softChanged = true; continue; }
         for (let k = 0; k < rec.addedNodes.length; k += 1) {
           if (nodeHasTurn(rec.addedNodes[k])) { rowChanged = true; break; }
         }
@@ -64,7 +65,7 @@
         for (let i = 0; i < records.length; i += 1) {
           if (records[i].removedNodes.length > 0) { nodeGone = true; break; }
         }
-        if (textTouched === true || nodeGone === true) {
+        if (textTouched === true || nodeGone === true || softChanged === true) {
           S.lastIdleSig = '';
           schedule(nodeGone === true ? 0 : 40);
         }
@@ -148,6 +149,7 @@
       }
       S.listeners.length = 0;
       S.hostBound = false;
+      S.keyBound = false;
       S.host = null;
     }
 

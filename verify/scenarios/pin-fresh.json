@@ -74,6 +74,26 @@
     {
       "name": "idle-no-work",
       "js": "window.__check.idleNoWork()"
+    },
+    {
+      "name": "scroller-rebind",
+      "js": "window.__check.scrollerRebind()"
+    },
+    {
+      "name": "preview-after-toggle",
+      "js": "window.__check.previewAfterToggle()"
+    },
+    {
+      "name": "hidden-stale-flow",
+      "js": "window.__check.hiddenStaleFlow()"
+    },
+    {
+      "name": "search-closes-on-empty",
+      "js": "window.__check.searchClosesOnEmpty()"
+    },
+    {
+      "name": "scroller-rebind-fast",
+      "js": "window.__check.scrollerRebindFast()"
     }
   ]
 }

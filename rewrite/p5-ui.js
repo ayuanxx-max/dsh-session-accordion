@@ -176,6 +176,7 @@
 
     function openSearch() {
       if (S.cfg.search !== true) return false;
+      if (!sessionHasTurns() || !sessionInWorkspace()) return false;
       const flow = resolveFlow();
       if (flow === null) return false;
       ensureSearch();
@@ -199,7 +200,7 @@
       return true;
     }
 
-    function closeSearch() {
+    function closeSearch(skipRestore) {
       if (S.searchOpen !== true) return false;
       S.searchOpen = false;
       S.query = '';
@@ -207,7 +208,7 @@
       S.matchIdx = 0;
       const box = document.getElementById('dsh-ac-search');
       if (box !== null) box.style.display = 'none';
-      const back = S.searchReturn;
+      const back = skipRestore === true ? null : S.searchReturn;
       S.searchReturn = null;
       if (back !== null) {
         S.expandedId = back.expandedId;
@@ -331,6 +332,8 @@
 
     function placeFind() {
       if (S.cfg.search !== true || !sessionHasTurns() || !sessionInWorkspace()) {
+        /* 离开会话页 / 会话变空：搜索必须跟着收起，否则旧 query 会继续过滤新会话的行。 */
+        if (S.searchOpen === true) closeSearch(true);
         const old = document.getElementById('dsh-ac-find');
         if (old !== null && old.parentNode !== null) old.parentNode.removeChild(old);
         S.sendCache = null;
@@ -433,7 +436,7 @@
       if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
     }
 
-    /* 离开折叠行不立刻收：给一个静态延时，鼠标在这段内回到行上或移到气泡里就取消关闭 */
+    /* 离开折叠行不立刻收：给一个静态延时，鼠标在这段内回到行上就取消关闭（气泡本身 pointer-events:none，指针进不去） */
     function scheduleHidePreview() {
       if (S.previewFor === null) return;
       if (S.previewHideTimer !== 0) return;
@@ -508,6 +511,7 @@
 
     function toggleRow(id) {
       if (id === null || id === '') return false;
+      hidePreview();   /* 点开/折叠这一行时，悬停气泡不能留在屏上 */
       if (S.expandedId === id && S.userFolded !== true) {
         S.expandedId = null;
         S.userFolded = true;

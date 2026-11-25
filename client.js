@@ -123,6 +123,7 @@ window.__ModuleLoader__.load({
       diagStore: 'unknown',
       host: null,
       hostBound: false,
+      keyBound: false,
       adoptAt: 0,
       chatScroller: null,
       /* 动效门 / 加载更早 */
@@ -651,7 +652,7 @@ window.__ModuleLoader__.load({
           if (typeof parsed.pinned[i] === 'string' && parsed.pinned[i] !== '') S.pinned.add(parsed.pinned[i]);
         }
       }
-      if (typeof parsed.expanded === 'string' && parsed.expanded !== '' && S.seenIds.indexOf(parsed.expanded) >= 0) {
+      if (typeof parsed.expanded === 'string' && parsed.expanded !== '' && (Array.isArray(S.pendingIds) && S.pendingIds.length > 0 ? S.pendingIds : S.seenIds).indexOf(parsed.expanded) >= 0 && S.seenIds.length > 0) {
         S.expandedId = parsed.expanded;
         S.userFolded = false;
         DBG.counters.memRestore += 1;
@@ -794,24 +795,50 @@ window.__ModuleLoader__.load({
       }
     }
 
+    /** 只摘某个宿主上的监听，把其余记录原样留在 S.listeners 里。 */
+    function unbindHost(el) {
+      const keep = [];
+      for (let i = 0; i < S.listeners.length; i += 1) {
+        const rec = S.listeners[i];
+        if (rec !== null && rec !== undefined && rec[0] === el) {
+          try { el.removeEventListener(rec[1], rec[2], rec[3]); } catch (err) { /* 已脱离文档 */ }
+        } else if (rec !== null && rec !== undefined) {
+          keep.push(rec);
+        }
+      }
+      S.listeners.length = 0;
+      for (let i = 0; i < keep.length; i += 1) S.listeners.push(keep[i]);
+      S.hostBound = false;
+    }
+
+    function bindHost(el) {
+      if (el === null || el === undefined || S.hostBound === true) return;
+      S.hostBound = true;
+      on(el, 'scroll', onScroll, { passive: true });
+      on(el, 'wheel', onScrollIntent, { passive: true });
+      on(el, 'touchmove', onScrollIntent, { passive: true });
+      on(el, 'pointerdown', onScrollIntent, { passive: true });
+      if (S.keyBound !== true) { S.keyBound = true; on(document, 'keydown', onScrollKey, true); }
+    }
+
     function adoptScroller(force) {
       const now = Date.now();
-      if (force !== true && now - S.adoptAt < T.adoptThrottle && S.host !== null) return S.host;
+      if (force !== true && now - S.adoptAt < T.adoptThrottle && S.host !== null) {
+        /* 限频窗内只做廉价连通性判断（不跑 getComputedStyle）：流仍挂在当前宿主下说明拓扑没变；
+           一旦流被搬走（宿主重建）就立刻落到下面的重绑路径，不等下一次 DOM 变更。 */
+        if (S.flow !== null && S.host.isConnected === true && S.host.contains(S.flow) === true) return S.host;
+      }
       S.adoptAt = now;
       const flow = S.flow !== null ? S.flow : findFlow();
       if (flow === null) return S.host;
       const host = chatScrollerFor(flow);
       if (host !== null && host !== S.host) {
+        /* 宿主换了元素（会话面板重建）：先摘旧宿主的监听，再绑新的。
+           只判 hostBound 会让新宿主一个事件都收不到，滚动静默窗口与跳变校正一起失效。 */
+        if (S.host !== null && S.hostBound === true) unbindHost(S.host);
         S.host = host;
         DBG.counters.scrollN += 1;
-        if (S.hostBound !== true) {
-          S.hostBound = true;
-          on(S.host, 'scroll', onScroll, { passive: true });
-          on(S.host, 'wheel', onScrollIntent, { passive: true });
-          on(S.host, 'touchmove', onScrollIntent, { passive: true });
-          on(S.host, 'pointerdown', onScrollIntent, { passive: true });
-          on(document, 'keydown', onScrollKey, true);
-        }
+        bindHost(S.host);
       }
       return S.host;
     }
@@ -842,12 +869,19 @@ window.__ModuleLoader__.load({
       try { return flow !== null && flow.querySelector !== undefined && flow.querySelector(ITEM_SEL) !== null; } catch (err) { return false; }
     }
 
+    function flowVisible(flow) {
+      try { return flow !== null && flow.getClientRects().length > 0; } catch (err) { return true; }
+    }
+
     function resolveFlow() {
-      /* 缓存的流必须「还在文档里」且「真的装着 turn 行」；否则重找。
-         应用换会话可能留下一个隐藏的旧容器，只判 contains 会让折叠永远画在看不见的树上。 */
-      if (S.flow !== null && document.contains(S.flow) && hasRows(S.flow)) return S.flow;
+      /* 缓存的流必须「还在文档里」「真的装着 turn 行」「可见」；否则重找。
+         应用换会话常把旧容器 display:none 留着且行仍在——只判 contains/hasRows
+         会把折叠全部画在看不见的树上，可见会话一个 data-ac-line 都写不上。 */
+      const cached = S.flow;
+      const cachedOk = cached !== null && document.contains(cached) && hasRows(cached);
+      if (cachedOk && flowVisible(cached)) return cached;
       const flow = findFlow();
-      if (flow === null) return null;
+      if (flow === null) return cachedOk ? cached : null;
       const moved = S.flow !== flow;
       S.flow = flow;
       if (moved && S.started === true && S.disposed !== true) {
@@ -990,7 +1024,14 @@ window.__ModuleLoader__.load({
       /* 会话身份：键变了才重读记忆（换会话、__acForget 后都会变） */
       let key = S.memKey;
       try { key = sessionKey(); } catch (err) { key = S.memKey; }
-      if (key !== S.memKey) loadMem(force === true, key);
+      if (key !== S.memKey) {
+        /* 会话身份变了：先把当前 ids 交给 loadMem 校验记忆里的展开目标（否则永远用上一趟的列表，恢复不可达），
+           同时收起跨会话残留的悬停预览。 */
+        S.pendingIds = ids;
+        try { hidePreview(); } catch (err) { /* 预览未定义时忽略 */ }
+        loadMem(force === true, key);
+        S.pendingIds = null;
+      }
 
       const firstId = ids.length === 0 ? null : ids[0];
       const prepended = detectPrepend(flow, firstId);
@@ -1045,9 +1086,6 @@ window.__ModuleLoader__.load({
         saveMem();
         return false;
       }
-      S.lastIdleSig = sig;
-      S.lastDaySig = daySig;
-
       DBG.counters.pass += 1;
       STATS.passes += 1;
       /* 只在报 prepend 的这趟抓锚点（既有契约：滚动期间的普通渲染趟不写 scrollTop）。
@@ -1056,12 +1094,21 @@ window.__ModuleLoader__.load({
 
       S.applyDepth += 1;
       try {
-        paint(flow, gs, openId);
+        const failed = paint(flow, gs, openId);
+        if (failed === 0) {
+          S.lastIdleSig = sig;
+          S.lastDaySig = daySig;
+        } else {
+          /* 有行没写成功：签名作废，下一趟必须重试，别让去重把半折叠状态固化。 */
+          S.lastIdleSig = '';
+          log('warn', 'apply partial', failed);
+        }
         if (anchor !== null) {
           settleAnchor(anchor);
           armShell(anchor);
         }
       } catch (err) {
+        S.lastIdleSig = '';
         log('warn', 'apply failed', err);
       } finally {
         S.applyDepth -= 1;
@@ -1083,12 +1130,21 @@ window.__ModuleLoader__.load({
     let logged = false;
 
     function paint(flow, gs, openId) {
-      for (let i = 0; i < gs.length; i += 1) paintGroup(gs[i], gs, openId, i === gs.length - 1);
+      let failed = 0;
+      for (let i = 0; i < gs.length; i += 1) {
+        try {
+          paintGroup(gs[i], gs, openId, i === gs.length - 1);
+        } catch (err) {
+          /* 单行出错只丢这一行：不让后面的行停在展开态，也不让异常冒到整趟。 */
+          failed += 1;
+        }
+      }
       applyDays(flow, gs);
       paintPins(flow, gs);
       applyFork(flow);
       applyFilter(gs);
       paintChrome(gs, flow);
+      return failed;
     }
 
     function paintGroup(group, gs, openId, isNewest) {
@@ -1445,6 +1501,7 @@ window.__ModuleLoader__.load({
 
     function openSearch() {
       if (S.cfg.search !== true) return false;
+      if (!sessionHasTurns() || !sessionInWorkspace()) return false;
       const flow = resolveFlow();
       if (flow === null) return false;
       ensureSearch();
@@ -1468,7 +1525,7 @@ window.__ModuleLoader__.load({
       return true;
     }
 
-    function closeSearch() {
+    function closeSearch(skipRestore) {
       if (S.searchOpen !== true) return false;
       S.searchOpen = false;
       S.query = '';
@@ -1476,7 +1533,7 @@ window.__ModuleLoader__.load({
       S.matchIdx = 0;
       const box = document.getElementById('dsh-ac-search');
       if (box !== null) box.style.display = 'none';
-      const back = S.searchReturn;
+      const back = skipRestore === true ? null : S.searchReturn;
       S.searchReturn = null;
       if (back !== null) {
         S.expandedId = back.expandedId;
@@ -1600,6 +1657,8 @@ window.__ModuleLoader__.load({
 
     function placeFind() {
       if (S.cfg.search !== true || !sessionHasTurns() || !sessionInWorkspace()) {
+        /* 离开会话页 / 会话变空：搜索必须跟着收起，否则旧 query 会继续过滤新会话的行。 */
+        if (S.searchOpen === true) closeSearch(true);
         const old = document.getElementById('dsh-ac-find');
         if (old !== null && old.parentNode !== null) old.parentNode.removeChild(old);
         S.sendCache = null;
@@ -1702,7 +1761,7 @@ window.__ModuleLoader__.load({
       if (S.previewHideTimer !== 0) { clearTimeout(S.previewHideTimer); S.previewHideTimer = 0; }
     }
 
-    /* 离开折叠行不立刻收：给一个静态延时，鼠标在这段内回到行上或移到气泡里就取消关闭 */
+    /* 离开折叠行不立刻收：给一个静态延时，鼠标在这段内回到行上就取消关闭（气泡本身 pointer-events:none，指针进不去） */
     function scheduleHidePreview() {
       if (S.previewFor === null) return;
       if (S.previewHideTimer !== 0) return;
@@ -1777,6 +1836,7 @@ window.__ModuleLoader__.load({
 
     function toggleRow(id) {
       if (id === null || id === '') return false;
+      hidePreview();   /* 点开/折叠这一行时，悬停气泡不能留在屏上 */
       if (S.expandedId === id && S.userFolded !== true) {
         S.expandedId = null;
         S.userFolded = true;
@@ -2037,9 +2097,10 @@ window.__ModuleLoader__.load({
       DBG.counters.mut += 1;
       let rowChanged = false;
       let textTouched = false;
+      let softChanged = false;
       for (let i = 0; i < records.length; i += 1) {
         const rec = records[i];
-        if (rec.type === 'attributes') { rowChanged = true; break; }
+        if (rec.type === 'attributes') { softChanged = true; continue; }
         for (let k = 0; k < rec.addedNodes.length; k += 1) {
           if (nodeHasTurn(rec.addedNodes[k])) { rowChanged = true; break; }
         }
@@ -2057,7 +2118,7 @@ window.__ModuleLoader__.load({
         for (let i = 0; i < records.length; i += 1) {
           if (records[i].removedNodes.length > 0) { nodeGone = true; break; }
         }
-        if (textTouched === true || nodeGone === true) {
+        if (textTouched === true || nodeGone === true || softChanged === true) {
           S.lastIdleSig = '';
           schedule(nodeGone === true ? 0 : 40);
         }
@@ -2141,6 +2202,7 @@ window.__ModuleLoader__.load({
       }
       S.listeners.length = 0;
       S.hostBound = false;
+      S.keyBound = false;
       S.host = null;
     }
 

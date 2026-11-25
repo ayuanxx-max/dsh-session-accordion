@@ -241,7 +241,7 @@
           if (typeof parsed.pinned[i] === 'string' && parsed.pinned[i] !== '') S.pinned.add(parsed.pinned[i]);
         }
       }
-      if (typeof parsed.expanded === 'string' && parsed.expanded !== '' && S.seenIds.indexOf(parsed.expanded) >= 0) {
+      if (typeof parsed.expanded === 'string' && parsed.expanded !== '' && (Array.isArray(S.pendingIds) && S.pendingIds.length > 0 ? S.pendingIds : S.seenIds).indexOf(parsed.expanded) >= 0 && S.seenIds.length > 0) {
         S.expandedId = parsed.expanded;
         S.userFolded = false;
         DBG.counters.memRestore += 1;
@@ -384,24 +384,50 @@
       }
     }
 
+    /** 只摘某个宿主上的监听，把其余记录原样留在 S.listeners 里。 */
+    function unbindHost(el) {
+      const keep = [];
+      for (let i = 0; i < S.listeners.length; i += 1) {
+        const rec = S.listeners[i];
+        if (rec !== null && rec !== undefined && rec[0] === el) {
+          try { el.removeEventListener(rec[1], rec[2], rec[3]); } catch (err) { /* 已脱离文档 */ }
+        } else if (rec !== null && rec !== undefined) {
+          keep.push(rec);
+        }
+      }
+      S.listeners.length = 0;
+      for (let i = 0; i < keep.length; i += 1) S.listeners.push(keep[i]);
+      S.hostBound = false;
+    }
+
+    function bindHost(el) {
+      if (el === null || el === undefined || S.hostBound === true) return;
+      S.hostBound = true;
+      on(el, 'scroll', onScroll, { passive: true });
+      on(el, 'wheel', onScrollIntent, { passive: true });
+      on(el, 'touchmove', onScrollIntent, { passive: true });
+      on(el, 'pointerdown', onScrollIntent, { passive: true });
+      if (S.keyBound !== true) { S.keyBound = true; on(document, 'keydown', onScrollKey, true); }
+    }
+
     function adoptScroller(force) {
       const now = Date.now();
-      if (force !== true && now - S.adoptAt < T.adoptThrottle && S.host !== null) return S.host;
+      if (force !== true && now - S.adoptAt < T.adoptThrottle && S.host !== null) {
+        /* 限频窗内只做廉价连通性判断（不跑 getComputedStyle）：流仍挂在当前宿主下说明拓扑没变；
+           一旦流被搬走（宿主重建）就立刻落到下面的重绑路径，不等下一次 DOM 变更。 */
+        if (S.flow !== null && S.host.isConnected === true && S.host.contains(S.flow) === true) return S.host;
+      }
       S.adoptAt = now;
       const flow = S.flow !== null ? S.flow : findFlow();
       if (flow === null) return S.host;
       const host = chatScrollerFor(flow);
       if (host !== null && host !== S.host) {
+        /* 宿主换了元素（会话面板重建）：先摘旧宿主的监听，再绑新的。
+           只判 hostBound 会让新宿主一个事件都收不到，滚动静默窗口与跳变校正一起失效。 */
+        if (S.host !== null && S.hostBound === true) unbindHost(S.host);
         S.host = host;
         DBG.counters.scrollN += 1;
-        if (S.hostBound !== true) {
-          S.hostBound = true;
-          on(S.host, 'scroll', onScroll, { passive: true });
-          on(S.host, 'wheel', onScrollIntent, { passive: true });
-          on(S.host, 'touchmove', onScrollIntent, { passive: true });
-          on(S.host, 'pointerdown', onScrollIntent, { passive: true });
-          on(document, 'keydown', onScrollKey, true);
-        }
+        bindHost(S.host);
       }
       return S.host;
     }

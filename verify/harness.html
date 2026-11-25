@@ -1941,6 +1941,58 @@ checks.idleNoWork = function () {
   });
 };
 
+function stripAc(node) {
+  var all = node.querySelectorAll ? node.querySelectorAll('*') : [];
+  var list = [node];
+  for (var i = 0; i < all.length; i += 1) list.push(all[i]);
+  for (var k = 0; k < list.length; k += 1) {
+    var el = list[k];
+    if (!el.attributes) continue;
+    var names = [];
+    for (var a = 0; a < el.attributes.length; a += 1) {
+      var nm = el.attributes[a].name;
+      if (nm.indexOf('data-ac-') === 0 || nm === 'role' || nm === 'tabindex' || nm === 'aria-expanded' || nm === 'aria-label') names.push(nm);
+    }
+    for (var b = 0; b < names.length; b += 1) el.removeAttribute(names[b]);
+  }
+}
+
+checks.flowSwap = function () {
+  helpers.replaceSession(['w1', 'w2', 'w3'], 'w ');
+  return wait(320).then(function () {
+    var flow = document.getElementById('flow');
+    var parent = flow.parentNode;
+    parent.removeChild(flow);
+    stripAc(flow);
+    parent.appendChild(flow);          /* 应用把对话流整体重建：新节点没有我们的属性 */
+    return wait(420).then(function () {
+      var folded = document.querySelectorAll('[data-ac-line="1"]').length;
+      var rep = window.__acReport();
+      return { ok: folded === 2 && rep.turns.length === 3, detail: { folded: folded, rep: rep } };
+    });
+  });
+};
+
+checks.startBeforeMount = function () {
+  helpers.replaceSession(['m1', 'm2', 'm3'], 'm ');
+  return wait(320).then(function () {
+    var flow = document.getElementById('flow');
+    var parent = flow.parentNode;
+    window.__acStop();
+    parent.removeChild(flow);
+    stripAc(flow);
+    window.__acStart();                /* 启动时对话流还没挂上 */
+    return wait(200).then(function () {
+      parent.appendChild(flow);        /* 应用稍后把流挂出来 */
+      return wait(420).then(function () {
+        var folded = document.querySelectorAll('[data-ac-line="1"]').length;
+        var rep = window.__acReport();
+        return { ok: folded === 2 && rep.turns.length === 3, detail: { folded: folded, rep: rep } };
+      });
+    });
+  });
+};
+
 window.__check = checks;
 window.__bar = function (text) { document.getElementById('bar').textContent = text; };
 </script>

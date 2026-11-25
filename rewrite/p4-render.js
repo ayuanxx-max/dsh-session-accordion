@@ -21,8 +21,14 @@
       try { return user.querySelector(BUBBLE_SEL); } catch (err) { return null; }
     }
 
+    function hasRows(flow) {
+      try { return flow !== null && flow.querySelector !== undefined && flow.querySelector(ITEM_SEL) !== null; } catch (err) { return false; }
+    }
+
     function resolveFlow() {
-      if (S.flow !== null && document.contains(S.flow)) return S.flow;
+      /* 缓存的流必须「还在文档里」且「真的装着 turn 行」；否则重找。
+         应用换会话可能留下一个隐藏的旧容器，只判 contains 会让折叠永远画在看不见的树上。 */
+      if (S.flow !== null && document.contains(S.flow) && hasRows(S.flow)) return S.flow;
       const flow = findFlow();
       if (flow === null) return null;
       const moved = S.flow !== flow;

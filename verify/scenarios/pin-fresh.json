@@ -12,6 +12,14 @@
       "js": "window.__check.pinFreshStable()"
     },
     {
+      "name": "start-before-mount",
+      "js": "window.__check.startBeforeMount()"
+    },
+    {
+      "name": "flow-swap",
+      "js": "window.__check.flowSwap()"
+    },
+    {
       "name": "pin-scroll-reads",
       "js": "window.__check.pinScrollReads()"
     },

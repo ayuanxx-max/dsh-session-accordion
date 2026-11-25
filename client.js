@@ -838,8 +838,14 @@ window.__ModuleLoader__.load({
       try { return user.querySelector(BUBBLE_SEL); } catch (err) { return null; }
     }
 
+    function hasRows(flow) {
+      try { return flow !== null && flow.querySelector !== undefined && flow.querySelector(ITEM_SEL) !== null; } catch (err) { return false; }
+    }
+
     function resolveFlow() {
-      if (S.flow !== null && document.contains(S.flow)) return S.flow;
+      /* 缓存的流必须「还在文档里」且「真的装着 turn 行」；否则重找。
+         应用换会话可能留下一个隐藏的旧容器，只判 contains 会让折叠永远画在看不见的树上。 */
+      if (S.flow !== null && document.contains(S.flow) && hasRows(S.flow)) return S.flow;
       const flow = findFlow();
       if (flow === null) return null;
       const moved = S.flow !== flow;
@@ -2069,8 +2075,13 @@ window.__ModuleLoader__.load({
       if (document.body === null) { S.bodyObserver = null; return; }
       try {
         S.bodyObserver = new MutationObserver(function (records) {
+          if (S.started !== true || S.disposed === true) return;
           for (let i = 0; i < records.length; i += 1) {
-            const nodes = records[i].addedNodes.length > 0 ? records[i].addedNodes : records[i].removedNodes;
+            const rec = records[i];
+            /* 流内变化由流观察器负责，这里只看「流之外」的结构变化 */
+            const insideFlow = S.flow !== null && rec.target !== null && rec.target.nodeType === 1 && S.flow.contains(rec.target);
+            if (insideFlow) continue;
+            const nodes = rec.addedNodes.length > 0 ? rec.addedNodes : rec.removedNodes;
             for (let k = 0; k < nodes.length; k += 1) {
               const n = nodes[k];
               if (n === null || n.nodeType !== 1) continue;
@@ -2079,19 +2090,21 @@ window.__ModuleLoader__.load({
               try {
                 hit = n.hasAttribute('data-ft-depth') || n.hasAttribute('data-ft-session') ||
                   (n.querySelector !== undefined && n.querySelector('[data-ft-depth]') !== null);
+                /* 应用把对话流整体重建/搬到别处：新容器里有 slot 或 turn 行都算 */
                 flowMoved = n.hasAttribute('data-slot') ||
-                  (n.querySelector !== undefined && n.querySelector(FLOW_SEL) !== null);
+                  (n.querySelector !== undefined &&
+                    (n.querySelector(FLOW_SEL) !== null || n.querySelector(ITEM_SEL) !== null));
               } catch (err) { hit = false; flowMoved = false; }
               if (flowMoved) { S.flow = null; hit = true; }
               if (hit) {
                 S.lastIdleSig = '';
-                if (S.started === true && S.disposed !== true) schedule(0);
+                schedule(0);
                 return;
               }
             }
           }
         });
-        S.bodyObserver.observe(document.body, { childList: true });
+        S.bodyObserver.observe(document.body, { childList: true, subtree: true });
       } catch (err) {
         S.bodyObserver = null;
       }
@@ -2165,22 +2178,29 @@ window.__ModuleLoader__.load({
       schedule(0);
     }
 
+    /** 启动步骤互相隔离：任一步抛错只丢那一步，不让整块 UI 停在「全展开」。 */
+    function step(name, fn) {
+      try { return fn(); } catch (err) { log('warn', 'start step failed: ' + name, err); return null; }
+    }
+
     function start() {
       if (S.started && S.disposed !== true) return true;
       S.disposed = false;
       S.started = false;
       window.__acOwner = true;
-      installGlobals();
-      try { ensureStyle(); } catch (err) { log('warn', 'style failed', err); }
-      applyTheme();
-      S.flow = findFlow();
-      if (S.flow !== null) adoptScroller(true);
+      step('globals', installGlobals);
+      step('style', ensureStyle);
+      step('theme', applyTheme);
+      S.flow = step('findFlow', findFlow);
+      if (S.flow !== null) step('adoptScroller', function () { adoptScroller(true); });
       S.started = true;
-      ensureLive();
-      bindGlobal();
-      startObserver(S.flow);
-      startBodyObserver();
-      safeRender(true);
+      step('live', ensureLive);
+      step('bind', bindGlobal);
+      step('observer', function () { startObserver(S.flow); });
+      step('bodyObserver', startBodyObserver);
+      step('firstPaint', function () { safeRender(true); });
+      /* 启动即写一行到 console.error：host 日志会收，出问题不必让用户开控制台 */
+      diagOnce();
       return true;
     }
 

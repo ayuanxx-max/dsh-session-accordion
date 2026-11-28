@@ -727,6 +727,18 @@ var checks = {
        先等状态静止（连续两次采样 passes 不变且已折叠到位），再从静止点起测 3.2s：
        窗口内 delta 必须为 0。用静止点而不是固定 700ms 起点，避免把「种子后
        尚未落到的那一趟」算进窗口——那正是此前约 1/4 次误红的来源。 */
+    /* 先清掉其它场景留在同一 origin 的持久化（钉住/展开是跨场景的），
+       否则上一个场景的钉住行会让本场景的「全部折叠」判据假红。 */
+    try {
+      var store = window.localStorage;
+      var drop = [];
+      for (var si = 0; si < store.length; si += 1) {
+        var sk = store.key(si);
+        if (sk !== null && sk.indexOf('dsh-ac') >= 0) drop.push(sk);
+      }
+      for (var sj = 0; sj < drop.length; sj += 1) store.removeItem(drop[sj]);
+    } catch (err) { /* 存储不可用就不清 */ }
+    try { window.__acForget(); } catch (err) { /* 没有这个 API 就跳过 */ }
     helpers.seed(40);
     function snapshot() {
       var r = window.__acReport() || {};
@@ -747,10 +759,16 @@ var checks = {
     return settled(null, 10).then(function (base) {
       return wait(3200).then(function () {
         var after = snapshot();
+        /* 判据分两段：静止点本身必须已折叠到位（折叠正确性），窗口内三量都不得变（无后台工作）。
+           末态不再硬要求 folded === turns-1 —— 那只反映「有没有别的场景留下的钉住」，
+           与「静置是否白烧」无关。 */
+        var steady = after.p === base.p && after.folded === base.folded && after.turns === base.turns;
+        var settledFinal = base.folded === base.turns - 1 && base.turns >= 2;
         return {
-          ok: after.p === base.p && after.folded === after.turns - 1 && after.turns >= 2,
+          ok: steady && settledFinal,
           detail: { passesAtRest: base.p, passesAfter: after.p, delta: after.p - base.p,
-                    folded: after.folded, turns: after.turns, settledTurns: base.turns }
+                    folded: after.folded, baseFolded: base.folded, turns: after.turns,
+                    settledTurns: base.turns, steady: steady, settledFinal: settledFinal }
         };
       });
     });
@@ -2310,6 +2328,48 @@ checks.guardTeardown = function () {
   return { ok: on.wrapped > 0 && on.active === true && off.wrapped === 0 && off.active === false
                && stopped.wrapped === 0 && again.wrapped > 0 && again.active === true,
            detail: { on: on, off: off, stopped: stopped, again: again } };
+};
+
+/* 静态性检查项：交付物里不得出现周期性自调度。
+   判据是对源码文本计数（不依赖运行时长、不受机器快慢影响）：
+   setInterval / requestAnimationFrame / requestIdleCallback / setImmediate 全为 0；
+   MutationObserver 恰 2 个（流内观察器 + body 侧栏观察器）；
+   setTimeout 站点恰 3 处（合并调度、预览显示、预览关闭），三者都是一次性；
+   @keyframes 恰 1 处（0.16s 一次性淡入，带 reduced-motion 关闭）。
+   任一处漂移即红，迫使重新做一次静态性复核。 */
+checks.noDaemons = function () {
+  function grab(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (r.ok !== true) throw new Error(url + ' ' + r.status);
+      return r.text();
+    });
+  }
+  function counts(text) {
+    function n(re) { var m = text.match(new RegExp(re, 'g')); return m === null ? 0 : m.length; }
+    return {
+      bytes: text.length,
+      setInterval: n('setInterval\\s*\\('),
+      raf: n('requestAnimationFrame\\s*\\('),
+      ric: n('requestIdleCallback\\s*\\('),
+      immediate: n('setImmediate\\s*\\('),
+      observer: n('new\\s+MutationObserver\\s*\\('),
+      timeout: n('setTimeout\\s*\\('),
+      keyframes: n('@keyframes'),
+      refs: n('ref/client-'),
+    };
+  }
+  var base = new URL('../', location.href);
+  return Promise.all([grab(new URL('client.js', base).href), grab(new URL('index.js', base).href)]).then(function (texts) {
+    var c = counts(texts[0]);
+    var host = counts(texts[1]);
+    var ok = c.setInterval === 0 && c.raf === 0 && c.ric === 0 && c.immediate === 0 &&
+             c.observer === 2 && c.timeout === 3 && c.keyframes === 1 && c.refs === 0 &&
+             host.setInterval === 0 && host.raf === 0 && host.ric === 0 && host.immediate === 0 &&
+             host.observer === 0 && host.timeout === 0;
+    return { ok: ok, detail: { client: c, host: host } };
+  }, function (err) {
+    return { ok: false, detail: { reason: 'fetch-failed', error: String(err && err.message) } };
+  });
 };
 
 window.__check = checks;

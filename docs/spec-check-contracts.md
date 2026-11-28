@@ -1,14 +1,14 @@
 # dsh-session-accordion · 自检契约（从 harness.html 提取）
 
-来源：`verify/harness.html`（2336 行）+ `verify/scenarios/*.json` + `docs/feature-map.md`（仅对照场景-检查项）。
+来源：`verify/harness.html`（2396 行）+ `verify/scenarios/*.json` + `docs/feature-map.md`（仅对照场景-检查项）。
 用途：不看自检页也能照此重写插件。所有阈值照源码复述；无法确定即标 `UNKNOWN`。
 
 > 计数口径以命令为准，每个数字都有独立命令；不能复算的数字不写。
-> - `grep -oE 'checks\.[A-Za-z0-9_]+ *= *function' verify/harness.html | sort -u | wc -l` → **17**（`checks.*` 赋值）
+> - `grep -oE 'checks\.[A-Za-z0-9_]+ *= *function' verify/harness.html | sort -u | wc -l` → **18**（`checks.*` 赋值）
 > - `grep -oE '^  [A-Za-z0-9_]+: function' verify/harness.html | wc -l` → **73**（`var checks` 对象内的函数属性命中数；其中混有 mock ctx、探针等非检查项方法，**不能**直接当检查项数）
-> - 场景直接引用去重：**72** 个不同名字（读 `verify/scenarios/*.json` 里的 `__check.<name>(`）
-> - `wc -l verify/harness.html` → **2336** 行；`ls verify/scenarios/*.json | wc -l` → **19** 个场景（含 `batch2.json` 的 6 项、`pin-fresh.json` 的 22 项、`b8.json` 的 1 项）
-> - 正文分节：`grep -cE '^### [0-9]+\.' docs/spec-check-contracts.md` → **60** 个标题 = 检查项 **55** 条（编号 1–55）+ 契约小节 **5** 条（3.1/3.2/3.3/4.1/4.2）；未单列的检查项以场景 JSON 与第一条命令为准。
+> - 场景直接引用去重：**73** 个不同名字（读 `verify/scenarios/*.json` 里的 `__check.<name>(`）
+> - `wc -l verify/harness.html` → **2396** 行；`ls verify/scenarios/*.json | wc -l` → **19** 个场景（含 `batch2.json` 的 6 项、`pin-fresh.json` 的 22 项、`b8.json` 的 1 项）
+> - 正文分节：`grep -cE '^### [0-9]+\.' docs/spec-check-contracts.md` → **61** 个标题 = 检查项 **56** 条（编号 1–56）+ 契约小节 **5** 条（3.1/3.2/3.3/4.1/4.2）；未单列的检查项以场景 JSON 与第一条命令为准。
 
 ---
 
@@ -106,8 +106,8 @@
 - pass（停后）：`hidden===0`（无 `data-ac-hidden="1"`）且 `attrs===0`（无 `data-ac-line|data-ac-user|data-ac-time` 任一）且 `#dsh-auto-collapse-style===null` 且 `pinCount()===0` 且 `#dsh-ac-search===null` 且 `#dsh-ac-find===null`；重启后 `lastOpen`（最后一轮过程节点可见）。
 
 ### 18. idleSkip
-- setup：`seed(40)`；等静止（连续两次间隔 400ms 的采样 passes 不变且折叠到位，首次采样 + 最多 10 次重采样（400ms 间隔，最坏多等约 4.4s））；`p0 = __acReport().passes`；wait **3200**。
-- pass：`delta === 0 && folded === gs.length-1 && gs.length >= 2`（`folded` = 除最后一条外隐藏的过程节点数）。
+- setup：清掉同 origin 里键名含 `dsh-ac` 的持久化键（`dsh-ac-config` / `dsh-ac-mem:` / `dsh-ac-debug`）并 `__acForget()`（钉住/展开是跨场景的，不清会假红）；`seed(40)`；等静止（连续两次间隔 400ms 的采样 passes 不变且折叠到位，首次采样 + 最多 10 次重采样，最坏多等约 4.4s）；`p0 = __acReport().passes`、`f0 = folded`、`t0 = turns`；wait **3200**。
+- pass：`delta === 0 && folded === f0 && turns === t0`（静止窗口内三量都不变）**且** `f0 === t0 - 1 && t0 >= 2`（静止点本身已折叠到位）。末态不单独要求 `folded === turns-1`（该式由「静止点已折叠」与「三量不变」合取蕴含，写出来只为让 detail 可直读）；`folded` = 除最后一条外隐藏的过程节点数。
 - 基准点：`seed(40)` 后等静止——连续两次间隔 400ms 的采样 passes 不变且折叠到位，首次采样 + 最多 10 次重采样（400ms 间隔，最坏多等约 4.4s）；静止后取 `p0`，再等 3200ms 取 `p1`，`delta = p1 - p0`。
 
 ### 19. poisonRow
@@ -287,6 +287,11 @@
 
 ---
 
+### 56. noDaemons
+- setup：以页面 URL 为基准解析 `client.js` / `index.js` 的地址（`new URL('../', location.href)` 拼出，仓库根即站点根；`verify-page.py` 满足该前置条件），`fetch` 取源码文本，按正则计数（不依赖运行时长与页面状态）。
+- pass：`client.js` 的 `setInterval` / `requestAnimationFrame` / `requestIdleCallback` / `setImmediate` 全 0，`new MutationObserver` = 2，`setTimeout` = 3，`@keyframes` = 1，`ref/client-` = 0；`index.js` 的六类计数全 0。
+- 说明：计数是**绊线**，不是「无自调度」的语义证明（间接调用或在既有 `setTimeout` 站点内改成轮询都能保持计数）；语义由 §18 `idleSkip`（静止 3 200 ms 内 `delta === 0`）与 `idle-no-work` 兜底。计数漂移即说明新增了异步机制，必须重新做一次静态性复核；清单与失效模式见 `docs/perf-static-audit.md`。
+
 ## 2. 场景映射（`verify/scenarios/*.json`，按文件名排序）
 
 `steps` = 场景预置脚本条数；`maxWorstFrameMs（metrics）` = 场景 `metrics.maxWorstFrameMs` 的最差帧预算（仅 3 个场景有）。
@@ -296,7 +301,7 @@
 | `a.json` | accordion-a | 0 | day-groups, hover-preview, only-newest-fresh, line-contract | — |
 | `b.json` | accordion-b | 0 | pin-toggle-keeps-open, memory-restore, only-newest-fresh, pin-geometry, pin-geometry-open, pin-containment | — |
 | `b8.json` | accordion-b8 | 1 | intent-rebind-css-only | — |
-| `basic.json` | accordion-basic | 1 | no-harness-errors, guard-installed, line-contract, only-newest-expanded, click-toggle, new-turn-folds-previous, pin-row-centered, pin-bubble-centered, report-api | — |
+| `basic.json` | accordion-basic | 1 | no-harness-errors, guard-installed, line-contract, only-newest-expanded, click-toggle, new-turn-folds-previous, pin-row-centered, pin-bubble-centered, report-api, no-daemons | — |
 | `batch2.json` | accordion-batch2 | 0 | day-header-expanded, search-keeps-expanded-hit, pin-skips-selection, audit-read-only, mem-sweep, guard-teardown | — |
 | `c.json` | accordion-c | 0 | search-filter, only-newest-fresh | — |
 | `e.json` | accordion-e | 0 | fork-chip, only-newest-fresh | — |
@@ -394,7 +399,8 @@ return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: write
 | `pinScrollReads`| 全页 `Element.prototype.getBoundingClientRect` + `window.getComputedStyle` 调用次数 | `pin:false` vs `pin:true`，各自跑两趟取 `Math.min`（淘汰首屏残余）；6 次 scrollStep，间隔 90ms | `ok: on - off <= 20` |
 | `pinSyncReads`| 仅"在 `#flow` 内且 `closest('[data-chat-turn]')` 非空"的 GBCR + getComputedStyle | `pin:false` vs `pin:true`，各两趟取 min；3 次 `appendChild(' · tokenN')`，间隔 120ms | `ok: on - off <= 8` |
 | `zzProbe`| 同上"行内"计数，另按 `kind:class` + 栈的 2 行聚合前 8 | 无基线比较 | 恒 `ok:true`（探针） |
-| `idleSkip`| `__acReport().passes` 增量 | `seed(40)` 后等静止（连续两次 400ms 采样 passes 不变）再取 `p0` | 静止点起 3200ms 内 `delta === 0`，且 `folded === turns-1 && turns >= 2` |
+| `idleSkip`| `__acReport().passes` 增量（另比 folded / turns） | 清 `dsh-ac` 前缀持久化 + `__acForget()`，`seed(40)` 后等静止再取 `p0/f0/t0` | 3200ms 内 `delta === 0 && folded === f0 && turns === t0`，且 `f0 === t0-1 && t0 >= 2` |
+| `noDaemons`| `client.js` / `index.js` 源码文本 | 各 `fetch` 一次 | 计数等于 §56 的定值（0/0/0/0/2/3/1/0，Host 全 0） |
 | `incrementalSkip`| `__acDebug.stats.skipped` 增量 + `stats.passes` | `replaceSession(4)` 后 400ms 取 `before` | `stats.skipped > before && stats.passes > 1`（1700ms 内） |
 | `pinScrollGeometry`| 每行 📌 相对行的 `(dx,dy)` 漂移 | 同 id 相邻采样；7 步滚动，间隔 140ms；seed(120,8) | 无固定阈值，逐样本 `delta > 1.2` 即 offender，要求 `offenders.length === 0` |
 | `pinFreshStable`| rAF 帧号 + 相邻帧 `(dx,dy)` 抖动 | 新轮到达为第 1 帧，共 48 帧 | `seenAt <= 3` 帧、`maxDelta <= 1.5`、`visible`（纵向在行内 ±2） |
@@ -425,7 +431,7 @@ return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: write
 
 - 🔍 入口在「无轮次（首页 / 空会话）」时被**移除**而不是隐藏：`find-only-on-session` 检查项
   `document.getElementById('dsh-ac-find') === null` 且 `--ac-find-right` 为空串。
-- 空闲扫描 1 000 ms；仍走签名快速返回，`idle-skip` 改为先等状态静止（连续两次采样 passes 不变），再从静止点起测 3 200 ms、delta 必须为 0。
+- 空闲扫描 1 000 ms；仍走签名快速返回，`idle-skip` 改为先清跨场景持久化、等状态静止（连续两次采样 passes 不变且折叠到位），再从静止点起测 3 200 ms：`delta` 必须为 0、folded/turns 不变，且静止点须满足 `f0 === t0-1 && t0 >= 2`。
 - 滚动静默窗口内不改判展开目标（`scroll-jank` / `scroll-up-keeps-expansion` 依赖此条）；
   该窗口只由 `scroll` / `wheel` 事件续期，最多 160 ms。
 - `pinScrollReads` / `pinSyncReads` / `noScrollWrites` 口径与 v3 相同；重写后全量跑两遍无预算告警。

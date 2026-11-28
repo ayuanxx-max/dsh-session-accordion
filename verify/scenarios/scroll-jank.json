@@ -7,7 +7,15 @@
   "steps": [
     {
       "js": "window.__h.seed(150, 8)",
-      "waitMs": 500
+      "waitMs": 900
+    },
+    {
+      "js": "window.__acDebug.apply(true)",
+      "waitMs": 250
+    },
+    {
+      "js": "window.__metrics.start()",
+      "waitMs": 100
     },
     {
       "js": "(async()=>{for(let i=0;i<50;i++){window.__h.scrollStep(90);await new Promise(r=>requestAnimationFrame(r));}})()",

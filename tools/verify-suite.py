@@ -4,7 +4,7 @@
 适用范围：本仓库（dsh-session-accordion）的本地回归。
 前置条件：`~/.dsh/tools/verify-page.py` 在位；`verify/harness.html` 与 `verify/scenarios/*.json` 未被改动。
 后置条件：`--out` 目录下每个场景一个子目录（各自 report.json），外加汇总 report.json 与 checks-index.json。
-不变量：汇总 `ok` 仅当每个场景 ok、无失败检查项、无 pageErrors；子报告 mtime 早于本次开跑时刻视为缺报告。
+不变量：汇总 `ok` 仅当每个场景 ok、无失败检查项、无 pageErrors；子报告 mtime 早于本次开跑时刻 2 秒以上视为缺报告（宽限 2 秒，吸收时间戳粒度）。
 失效模式与检测：某场景崩溃（无新报告）→ 汇总里该 `suite-<stem>` 为 false、`failed` 列出 stem，退出码 1。
 """
 

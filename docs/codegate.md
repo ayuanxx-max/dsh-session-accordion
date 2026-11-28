@@ -88,3 +88,11 @@ $env:CODEGATE_ALLOW_UNREVIEWED='1'; git commit ...
 ## 全量套件运行
 
 `python tools/verify-suite.py --root . --out reports/suite-b6-1` 逐个跑 `verify/scenarios/*.json`，写汇总 `report.json`（每个场景一个 `suite-<stem>` 检查项）与 `checks-index.json`；任一场景无报告、`ok` 非真、检查项失败或 `pageErrors` 非空即失败并退出 1。REQ-15 绑定该汇总，REQ-23 绑定其 `perf-scroll-stream` 子报告。退出码：0 全绿、1 有失败、2 无场景或拒绝输出目录（输出目录 `normcase(realpath(abspath()))` 后等于仓库根、或 `commonpath([root, out]) == out` 即为根或其祖先，一律拒绝；`--self-check` 跑七条守卫用例：仓库内放行、`reports/../..`、仓库根、父目录、祖父目录、盘根、大小写变体全部拒绝）。`--keep` 不增量执行，且报告 mtime 早于本次开跑时刻 2 秒以上同样判失败（宽限 2 秒，吸收文件系统时间戳粒度），避免读到上一轮陈旧绿。
+
+### 抖动归因（2026-11-28）
+
+- `phase3 idle-skip`：原检查从固定 700 ms 起点开始数 passes，种子后尚未落地的那一趟会落进窗口，约每 4 次误红一次。改为先等状态静止（连续两次间隔 400 ms 的采样 passes 不变且折叠到位），再从静止点起测 3 200 ms，窗口内 delta 必须为 0；detail 记录 `passesAtRest` / `passesAfter`。
+- `scroll-jank scroll-stability`：长帧期间整表重渲染后，检查持有的行引用已脱离文档，鼠标事件打在游离节点上，预览不会出现。改为每轮重新取 `[data-ac-line="1"]`，只有节点身份变化时才重新 hover（持续重发会不断重起 hover 意图计时），预算 3 000 ms。
+- `scroll-jank worstFrameMs`：种子 150 轮的首次全表扫描（冷启动一趟）被计进了滚动帧窗口。场景改为 seed 之后先显式跑一次 `apply(true)` 预热，再调用 `__metrics.start()` 重置帧窗口。
+
+修正后各 10 次重复：`phase3` 10/10 绿（delta 0），`scroll-jank` 10/10 绿（worstFrameMs 稳定 16.8 ms，p95 16.7 ms）。这三条都是检查装置的时间假设问题，不改插件代码（`client.js` 相对 `adb400d` 无改动）。

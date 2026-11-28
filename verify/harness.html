@@ -723,20 +723,34 @@ var checks = {
     });
   },
   idleSkip: function () {
-    /* 1500ms 兜底 pass：没有任何变化就不该跑整表（以前每 1.5s 白烧一次全量读写）。
-       用插件自己的 passes 计数验证：静置 3.3s 最多允许 1 趟。 */
+    /* 静置不该跑整表（以前每 1.5s 白烧一次全量读写）。
+       先等状态静止（连续两次采样 passes 不变且已折叠到位），再从静止点起测 3.2s：
+       窗口内 delta 必须为 0。用静止点而不是固定 700ms 起点，避免把「种子后
+       尚未落到的那一趟」算进窗口——那正是此前约 1/4 次误红的来源。 */
     helpers.seed(40);
-    return wait(700).then(function () {
-      var p0 = (window.__acReport() || {}).passes || 0;
-      return wait(3400).then(function () {
-        var r = window.__acReport() || {};
-        var p1 = r.passes || 0;
-        var gs = groups();
-        var folded = 0;
-        for (var i = 0; i < gs.length - 1; i += 1) if (isHidden(procOf(gs[i]))) folded += 1;
+    function snapshot() {
+      var r = window.__acReport() || {};
+      var gs = groups();
+      var folded = 0;
+      for (var i = 0; i < gs.length - 1; i += 1) if (isHidden(procOf(gs[i]))) folded += 1;
+      return { p: r.passes || 0, folded: folded, turns: gs.length };
+    }
+    function settled(prev, tries) {
+      return wait(400).then(function () {
+        var cur = snapshot();
+        var stable = prev && cur.p === prev.p && cur.folded === cur.turns - 1 && cur.turns >= 2;
+        if (stable) return cur;
+        if (tries <= 0) return cur;
+        return settled(cur, tries - 1);
+      });
+    }
+    return settled(null, 10).then(function (base) {
+      return wait(3200).then(function () {
+        var after = snapshot();
         return {
-          ok: p1 - p0 <= 1 && folded === gs.length - 1 && gs.length >= 2,
-          detail: { passesBefore: p0, passesAfter: p1, delta: p1 - p0, folded: folded, turns: gs.length }
+          ok: after.p === base.p && after.folded === after.turns - 1 && after.turns >= 2,
+          detail: { passesAtRest: base.p, passesAfter: after.p, delta: after.p - base.p,
+                    folded: after.folded, turns: after.turns, settledTurns: base.turns }
         };
       });
     });
@@ -1093,10 +1107,24 @@ var checks = {
       return wait(420).then(function () {
         var pv = document.getElementById('dsh-ac-preview');
         if (pv !== null && pv.style.display === 'block') bad.push('preview-during-scroll');
+        row.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
         row.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
-        return wait(520).then(function () {
+        var hoverNode = null;
+        function pollPreview(budget) {
           var pv2 = document.getElementById('dsh-ac-preview');
-          var shown = pv2 !== null && pv2.style.display === 'block';
+          if (pv2 !== null && pv2.style.display === 'block') return Promise.resolve(true);
+          if (budget <= 0) return Promise.resolve(false);
+          /* 长帧期间整表会重渲染，旧行引用可能已脱离文档；每轮重新取当前行再 hover，
+             否则鼠标事件打在游离节点上，预览永远不会出现（这才是此前误红的真因）。 */
+          var live = f.querySelector('[data-ac-line="1"]');
+          if (live !== null && live !== hoverNode) {
+            if (hoverNode !== null) hoverNode.dispatchEvent(new MouseEvent('mouseout', { bubbles: true }));
+            hoverNode = live;
+            live.dispatchEvent(new MouseEvent('mouseover', { bubbles: true }));
+          }
+          return wait(150).then(function () { return pollPreview(budget - 150); });
+        }
+        return pollPreview(3000).then(function (shown) {
           if (!shown) bad.push('preview-missing-after-scroll');
           var after = snap();
           if (after.h !== before.h) bad.push('h-final:' + after.h + '/' + before.h);

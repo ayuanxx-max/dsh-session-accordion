@@ -126,7 +126,7 @@ jobs:
           ### 4. 英文文案（可选）
 
           > Two small DSH client plugins for session management:
-          > - turn accordion: fold each chat turn into one row
+          > - history accordion: fold each chat turn into one row
           > - fork tree: forked sessions nested under their parent in the sidebar
           > No core patches.
 

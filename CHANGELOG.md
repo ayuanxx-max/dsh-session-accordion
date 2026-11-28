@@ -1,13 +1,13 @@
-## 未发布（待口令发版）
+## 3.2.0
 
-**2026-11-21 · v4 全量重写：一趟渲染、单一写入点**
+**2026-11-21 · v4 全量重写：一趟渲染、单一写入点**（下列行数与检查数记的是重写当时的口径；发布时产物是 2 905 行 / 123 362 字节、19 个场景 / 92 项检查）
 
 - 背景：3.1.2 的 `client.js` 是 2 485 行 / 103 个函数的补丁堆——图钉有三处写入、滚动有两套节流、
   展开判定分散在 render / paint / skip 三条路径，每修一次就多叠一层。这次按「单一真相」重排：
   一个 `S` 状态对象、`render(force)` 单向一趟、`paint()` 是唯一 DOM 写入口。
-- 源码：`rewrite/p1..p7` 分片 + `rewrite/build.py` 拼成 `client.js`（2 367 行 / 94 650 字节，仍零依赖）；
+- 源码：`rewrite/p1..p7` 分片 + `rewrite/build.py` 拼成 `client.js`（重写当时 2 367 行 / 94 650 字节，仍零依赖）；
   `python rewrite\build.py --check` 校验产物与分片一致。
-- 重写后**行为等价**：17 个场景 / 72 项检查连跑两次全绿；`perf-scroll-stream`、`scroll-jank`、
+- 重写后**行为等价**：重写后 17 个场景 / 72 项检查两次运行 `failed=[]`；`perf-scroll-stream`、`scroll-jank`、
   `pin-fresh`（10 项）、`regression`（6 项）均无预算告警，无 console error / page error。
 - 顺手修掉的老问题：`fmtTime` 补回日期（`MM-DD HH:mm`）；无时间戳的行不再生成空日期吸顶；
   搜索只给折叠行打标记；空会话 / 首页**移除** 🔍 入口并清掉 5 个定位变量（回到有轮次的会话再建）；
@@ -16,7 +16,8 @@
 - 内核兜底（`__acWithdrawGuard`）重写：改为先拿 conversation 对象、整批包装 Definition，并订阅
   registry 的 `refresh`，晚注册的 `system-message` / `request-prompt` 也会被补上（`npm test` 的
   `test/guard.test.mjs` 5 组检查项通过）；包装器命中计数写在 `__acWithdrawGuard.hits`。
-- 版本号仍是 3.1.2，未发布、未 push；回滚点：`git revert <本次提交>`，或 `git checkout b182ffb -- client.js`。
+- 版本号 3.2.0；回滚点：`git revert <本次提交>`，或 `git checkout b182ffb -- client.js`。
+- 2026-11-28 补：静态性复核（批 9）——交付物无 `setInterval` / `requestAnimationFrame` / `requestIdleCallback` / `setImmediate`，`MutationObserver` 恰 2 个，`setTimeout` 恰 3 处且均为一次性，`@keyframes` 1 处，Host 半不注册定时器；该判据落成检查项 `no-daemons`（`basic` 场景），清单见 `docs/perf-static-audit.md`。
 
 **2026-11-20 · 📌 改成「零节点绘制」，加载更早不再跳到最底部**
 
@@ -143,7 +144,7 @@
   | `pin-under-composer`：钉住末尾 3 行、滚到底再回滚 10 档，📌 落进输入框那一条时的命中测试 | 3 处 📌 压在输入框上 | 7 次采样全部被输入框盖住 |
   | `find-no-drift`：被钉住行滚过搜索入口那一格时 `--ac-find-*` | —— | 全程 1 种取值，不漂 |
 
-  17 个场景全绿；`perf-scroll-stream` 仍是 `worstFrameMs 16.8` / `longTaskWorstMs 0`。
+  17 个场景 / 72 项检查 `failed=[]`；`perf-scroll-stream` 仍是 `worstFrameMs 16.8` / `longTaskWorstMs 0`。
 
 ## 3.1.2
 

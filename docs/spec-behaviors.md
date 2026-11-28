@@ -4,7 +4,7 @@
 
 对象：`client.js` 3.1.2（2,485 行，单 IIFE，`window.__ModuleLoader__.load({ id: 'dsh-session-accordion', factory() {...} })`）。
 导出 `{ inject: [], apply(ctx) }`：`apply` 里 `start()`；若 `ctx.effect` 存在则注册清理回调 `() => stop()`（`disposeHooked` 只注册一次，注册抛错回滚标志）；再 `installWithdrawGuard(ctx)`。`index.js` 只有空的 `apply()`，`cordis.patch.yml` 只负责把 bundle 装进 profile，`dsh.client` = `{ platform: 'web', immediately: true, inject: [] }`。
-全文件**没有** `'use strict'`：`lastPinFlow` / `lastPinRows`（`applyInner` 尾部与 `quietNow` 早退分支各赋一次）是**隐式全局** `window.*`，从未 `let` 声明；重写时声明为模块内 `let` 即可，行为等价。
+`client.js` 第 21 行有 `'use strict'`（全文件一处）：`lastPinFlow` / `lastPinRows`（`applyInner` 尾部与 `quietNow` 早退分支各赋一次）是**隐式全局** `window.*`，从未 `let` 声明；重写时声明为模块内 `let` 即可，行为等价。
 
 ## 0. 单例与选择器常量
 

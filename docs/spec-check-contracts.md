@@ -286,11 +286,11 @@
 
 ---
 
-## 2. 场景映射（`verify/scenarios/*.json`，按 JSON 顺序）
+## 2. 场景映射（`verify/scenarios/*.json`，按文件名排序）
 
-`steps` = 场景预置脚本条数；`budget` = 出现的帧预算字段（仅 3 个场景有）。
+`steps` = 场景预置脚本条数；`maxWorstFrameMs（metrics）` = 场景 `metrics.maxWorstFrameMs` 的最差帧预算（仅 3 个场景有）。
 
-| 文件 | name | steps | 有序 check 列表 | budget 字段 |
+| 文件 | name | steps | 有序 check 列表 | maxWorstFrameMs（metrics）|
 | --- | --- | --- | --- | --- |
 | `a.json` | accordion-a | 0 | day-groups, hover-preview, only-newest-fresh, line-contract | — |
 | `b.json` | accordion-b | 0 | pin-toggle-keeps-open, memory-restore, only-newest-fresh, pin-geometry, pin-geometry-open, pin-containment | — |
@@ -303,14 +303,14 @@
 | `find-entry.json` | accordion-find-entry | 1 | find-on-composer, find-only-on-session, stop-clears-chrome | — |
 | `g.json` | accordion-g | 0 | a11y-i18n-theme, keyboard-j-esc, only-newest-fresh | — |
 | `p0.json` | accordion-p0 | 0 | config-api, lifecycle-stop-start, multi-flow-select, only-newest-fresh | — |
-| `perf-scroll-stream.json` | perf-scroll-stream | 4 | line-contract, only-newest-expanded, no-scroll-writes, no-harness-errors | — |
+| `perf-scroll-stream.json` | perf-scroll-stream | 4 | line-contract, only-newest-expanded, no-scroll-writes, no-harness-errors | 60 |
 | `phase2.json` | accordion-phase2 | 1 | search-stale, stop-restores | — |
 | `phase3.json` | accordion-phase3 | 1 | idle-skip, poison-row, stop-clears-chrome | — |
 | `pin-fresh.json` | accordion-pin-fresh | 1 | pin-fresh-stable, start-before-mount, flow-swap, pin-scroll-reads, pin-sync-reads, pin-under-composer, find-no-drift, pin-one-per-turn, pin-row-centered, motion-hold, prepend-hold, older-no-jump, older-app-bottom-jump, no-pullback-on-user-scroll, diag-records-jump, diag-short-jump, idle-no-work, scroller-rebind, preview-after-toggle, hidden-stale-flow, search-closes-on-empty, scroller-rebind-fast | — |
 | `regression.json` | accordion-regression | 0 | same-length-summary, expand-survives-rerender, session-switch-colliding-ids, stamp-from-native-clock, keyboard-toggle, fmt-old-ms | — |
-| `scroll-jank.json` | scroll-jank | 3 | no-scroll-writes, only-newest-expanded, line-contract, pin-scroll-geometry, scroll-stability, scroll-up-keeps-expansion, identity-stable | — |
+| `scroll-jank.json` | scroll-jank | 3 | no-scroll-writes, only-newest-expanded, line-contract, pin-scroll-geometry, scroll-stability, scroll-up-keeps-expansion, identity-stable | 250 |
 | `session-switch.json` | accordion-session-switch | 1 | switch-from-1-turn, only-newest-expanded | — |
-| `stream-storm.json` | stream-storm | 3 | line-contract, only-newest-expanded, no-harness-errors | — |
+| `stream-storm.json` | stream-storm | 3 | line-contract, only-newest-expanded, no-harness-errors | 250 |
 
 ## 3. DOM/global 契约（检查项实际读取的东西）
 

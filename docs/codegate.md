@@ -75,7 +75,7 @@ $env:CODEGATE_ALLOW_UNREVIEWED='1'; git commit ...
 4. `verdict.goal_coverage[]` 必须覆盖账本里**每个** id；有 runtime 的条目另需 `verification[]`，缺一条闸门 FAIL。
 5. 静态条目的 `goal_coverage[].how` 也必须引用账本里的某条 evidence（工具只做子串比对），写成「无运行报告」会被判 `cites no ledger evidence`。
 
-当前绑定（2026-11-25）：
+当前绑定（2026-11-28）：
 
 | 需求 | 类别 | 报告 | 报告 sha256（前 16 位） |
 | --- | --- | --- | --- |
@@ -83,4 +83,8 @@ $env:CODEGATE_ALLOW_UNREVIEWED='1'; git commit ...
 | REQ-16/17/18/19/20/21 | behavior / invariant | `reports/batch2-b8-3/report.json` | `a2ec60221355fdc0` |
 | REQ-22 | behavior | `reports/b8-2/report.json` | `a4ad38d58552ef6a` |
 
-仍未绑定运行报告的条目：REQ-5（闸门接线，静态）、REQ-9（hover 预览只在 `a.json` 场景）、REQ-15（paint 逐级容错，靠多场景间接覆盖）。这三条现在无法被 `--check` 逐条验，补报告前不得当作已机器验证。
+仍未绑定运行报告的条目：只剩 REQ-5（闸门接线，静态项）。REQ-9 绑 `reports/hover-b6-1/report.json`，REQ-15 绑汇总 `reports/suite-b6-1/report.json`，REQ-23 绑其 `perf-scroll-stream` 子报告，三条都由 `--check` 逐条验。
+
+## 全量套件运行
+
+`python tools/verify-suite.py --root . --out reports/suite-b6-1` 逐个跑 `verify/scenarios/*.json`，写汇总 `report.json`（每个场景一个 `suite-<stem>` 检查项）与 `checks-index.json`；任一场景无报告、`ok` 非真、检查项失败或 `pageErrors` 非空即失败并退出 1。REQ-15 绑定该汇总，REQ-23 绑定其 `perf-scroll-stream` 子报告。退出码：0 全绿、1 有失败、2 无场景或拒绝输出目录（输出目录 `normcase(realpath(abspath()))` 后等于仓库根、或 `commonpath([root, out]) == out` 即为根或其祖先，一律拒绝；`--self-check` 跑七条守卫用例：仓库内放行、`reports/../..`、仓库根、父目录、祖父目录、盘根、大小写变体全部拒绝）。`--keep` 不增量执行，且报告 mtime 早于本次开跑时刻 2 秒以上同样判失败（宽限 2 秒，吸收文件系统时间戳粒度），避免读到上一轮陈旧绿。

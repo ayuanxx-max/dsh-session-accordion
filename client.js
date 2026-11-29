@@ -293,10 +293,10 @@ window.__ModuleLoader__.load({
     const PIN_RED = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%23e5484d%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
     const PIN_BLUE = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%232f6bff%27%20d=%27M16%209V4h1c.55%200%201-.45%201-1s-.45-1-1-1H7c-.55%200-1%20.45-1%201s.45%201%201%201h1v5c0%201.66-1.34%203-3%203v2h5.97v7l1%201%201-1v-7H19v-2c-1.66%200-3-1.34-3-3z%27/%3E%3C/svg%3E")';
 
-    /* 钉住态用实心 📌，未钉住用描边图钉 */
-    const PIN_ON_GREY = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%239aa0a6%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/svg%3E")';
-    const PIN_ON_RED = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%23e5484d%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/svg%3E")';
-    const PIN_ON_BLUE = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cpath%20fill=%27%232f6bff%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/svg%3E")';
+    /* 钉住态：实心图钉转红并斜置 45°；取消钉住回到上面那张灰色直立图钉。
+       斜置做成 SVG 内部的 rotate，而不是 CSS transform：背景图不参与 layout，
+       虚拟列表回收行时也不会有任何重排。 */
+    const PIN_TILT_RED = 'url("data:image/svg+xml,%3Csvg%20xmlns=%27http://www.w3.org/2000/svg%27%20width=%2714%27%20height=%2714%27%20viewBox=%270%200%2024%2024%27%3E%3Cg%20transform=%27rotate(-45%2012%2012)%27%3E%3Cpath%20fill=%27%23e5484d%27%20d=%27M16%2012V4h1V2H7v2h1v8l-2%202v2h5.2v6h1.6v-6H18v-2l-2-2z%27/%3E%3C/g%3E%3C/svg%3E")';
 
     const CSS = [
       '#' + STYLE_ID + '-live{position:absolute!important;width:1px;height:1px;margin:-1px;padding:0;',
@@ -334,16 +334,19 @@ window.__ModuleLoader__.load({
 
       '[data-ac-line="1"]:hover{background-color:rgba(127,127,127,.16)!important;',
       'background-image:' + PIN_RED + ',' + CHEVRON + '!important}',
-      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_ON_BLUE + ',' + CHEVRON + '!important}',
-      '[data-ac-line="1"][data-ac-pinned="1"]:hover{background-image:' + PIN_ON_RED + ',' + CHEVRON + '!important}',
+      /* 钉住行：红 + 斜；这条排在 :hover 规则之后，钉住时悬停也保持斜置红图钉 */
+      '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_TILT_RED + ',' + CHEVRON + '!important}',
 
       '[data-ac-pinned="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
       'background-repeat:no-repeat!important;background-position:left 4px center!important;',
       'background-size:14px 14px!important;padding-left:24px!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_RED + '!important}',
-      '[data-ac-pinned="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_ON_RED + '!important}',
-      '[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_ON_BLUE + '!important}',
+      '[data-ac-pinned="1"][data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_TILT_RED + '!important}',
+      /* 钉住轮恒为展开态（p4-render.js 的 expanded 判定），图钉实际画在气泡上；
+         上面那条 pinable:hover 特异性更高（0,4,0 + 气泡类），所以钉住时必须再补一条同特异性的悬停规则，
+         否则「点完图钉、指针还在气泡上」显示的是未钉住的直立红钉。 */
+      '[data-ac-pinned="1"][data-ac-pinable="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_TILT_RED + '!important}',
       '[data-ac-pinned="1"][data-ac-line="1"]{background-color:rgba(111,140,255,.12)!important;cursor:pointer}',
 
       /* 新轮淡入 */
@@ -1257,8 +1260,14 @@ window.__ModuleLoader__.load({
           keep.add(user);
           const on = S.pinned.has(group.id);
           setAttr(user, ATTR.pinable, '1');
-          if (on) setAttr(user, ATTR.pinned, '1'); else dropAttr(user, ATTR.pinned);
           setAttr(user, ATTR.pinlabel, on ? t('unpin') : t('pin'));
+          /* 左侧竖线是行上的 inset box-shadow：属性打到整轮每一行，
+             问与答才连成一条线；只有提问行有这一条时，答的那半段没有线。 */
+          for (let j = 0; j < group.items.length; j += 1) {
+            const row = group.items[j];
+            keep.add(row);
+            if (on) setAttr(row, ATTR.pinned, '1'); else dropAttr(row, ATTR.pinned);
+          }
         }
       }
       let stale = null;

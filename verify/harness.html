@@ -311,9 +311,22 @@ function pinRowOf(user) {
 }
 /* 钉住会让一轮永远展开，跨检查会串味；需要“默认状态”的检查先清钉 */
 function unpinAll() {
+  /* 钉住属性现在覆盖整轮每一行，所以同一个 turnId 会出现多行；
+     按 turnId 去重，否则同一轮会被连点两次（取消又钉回）。 */
   var rows = Array.prototype.slice.call(document.querySelectorAll('[data-ac-pinned="1"]'));
+  var seen = {};
   for (var i = 0; i < rows.length; i += 1) {
-    var row = pinRowOf(rows[i]) || rows[i];
+    var id = rows[i].getAttribute('data-chat-turn') || ('#' + i);
+    if (seen[id] === true) continue;
+    seen[id] = true;
+    /* 钉住时整轮每一行都带属性，第一行可能是不含气泡的包装行（零高，点了也点空）；
+       统一落到这一轮真正画着图钉的那一行（pinable），再退回折叠行。 */
+    var cand = document.querySelectorAll('[data-chat-turn="' + id + '"]');
+    var target = null;
+    for (var j = 0; j < cand.length; j += 1) {
+      if (cand[j].getAttribute('data-ac-pinable') === '1') { target = cand[j]; break; }
+    }
+    var row = target || pinRowOf(rows[i]) || rows[i];
     clickPin(row);
   }
 }
@@ -1279,6 +1292,125 @@ var checks = {
       });
     });
   },
+  /* 钉住态契约：图钉画成红色并斜置 45°；取消钉住回到灰色直立。
+     图钉是背景图（DOM 里没有按钮节点），所以比对 computed background-image 的内容：
+     灰色描边 = %239aa0a6，红色 = %23e5484d，斜置 = SVG 内的 rotate()。
+     点画出来的图钉会偶发点空（虚拟列表正在回收行），所以与 pinToggle 一样带重试。 */
+  pinIconTiltRed: function () {
+    unpinAll();
+    helpers.replaceSession(['q1', 'q2', 'q3'], 'q ');
+    var id = 'q1';
+    function rowsNow() {
+      return document.querySelectorAll('[data-chat-turn="' + id + '"]');
+    }
+    function pinnedRow() {
+      var rows = rowsNow();
+      for (var i = 0; i < rows.length; i += 1) {
+        if (rows[i].getAttribute('data-ac-pinned') === '1') return rows[i];
+      }
+      return null;
+    }
+    function foldedRow() {
+      var rows = rowsNow();
+      for (var i = 0; i < rows.length; i += 1) {
+        if (rows[i].getAttribute('data-ac-line') === '1') return rows[i];
+      }
+      return null;
+    }
+    function clickPinNow() {
+      var pin = pinOf(userOf(groups()[0]));
+      if (pin === null) return false;
+      pin.click();
+      return true;
+    }
+    function waitFor(want, tries) {
+      var have = pinnedRow() !== null;
+      if (have === want) return Promise.resolve(true);
+      if (tries <= 0 || !clickPinNow()) return Promise.resolve(false);
+      return wait(240).then(function () { return waitFor(want, tries - 1); });
+    }
+    function bgOf(el) {
+      return el === null ? '' : String(getComputedStyle(el).backgroundImage || '');
+    }
+    function allBg() {
+      var rows = rowsNow();
+      var out = '';
+      for (var i = 0; i < rows.length; i += 1) {
+        out += bgOf(rows[i]) + '|' + bgOf(rows[i].querySelector('[class*="_bubble"]')) + '|';
+      }
+      return out;
+    }
+    function waitFolded(tries) {
+      if (foldedRow() !== null || tries <= 0) return Promise.resolve(foldedRow() !== null);
+      return wait(160).then(function () { return waitFolded(tries - 1); });
+    }
+    return wait(260).then(function () {
+      /* 上一项检查可能把 q1 钉住并记忆到会话里，重放会话后又被恢复成展开；
+         重新落一遍会话再清一次钉，才拿得到“折叠行”的起点。 */
+      unpinAll();
+      return wait(320).then(function () {
+      if (groups().length < 2) return { ok: false, detail: 'need 2 turns' };
+      return waitFolded(12).then(function () {
+      if (foldedRow() === null) return { ok: false, detail: 'no folded row after seed' };
+      var startRow = foldedRow();
+      var plainBg = bgOf(startRow);
+      var idle = startRow !== null && startRow.getAttribute('data-ac-pinned') !== '1';
+      var wasPlain = idle && plainBg.indexOf('%23e5484d') < 0 && plainBg.indexOf('rotate') < 0;
+      return waitFor(true, 3).then(function (didPin) {
+        var bg = allBg();
+        var red = bg.indexOf('%23e5484d') >= 0;
+        var tilted = bg.indexOf('rotate') >= 0;
+        return waitFor(false, 3).then(function (didUnpin) {
+          var back = foldedRow();
+          var backBg = bgOf(back);
+          var restored = backBg.indexOf('%239aa0a6') >= 0 && backBg.indexOf('rotate') < 0;
+          return { ok: didPin && wasPlain && red && tilted && didUnpin && restored,
+                   detail: { didPin: didPin, didUnpin: didUnpin, wasPlain: wasPlain, red: red,
+                             tilted: tilted, restored: restored, startBg: plainBg.slice(0, 80) } };
+        });
+      });
+      });
+      });
+    });
+  },
+
+  /* 钉住后的左侧竖线覆盖这一轮的提问行与回答行：整轮每一行都带 pinned 属性，
+     并且每行都有 inset 阴影画出来的线（只有提问行有线时，答的那半截是空的）。 */
+  pinRailSpans: function () {
+    unpinAll();
+    helpers.replaceSession(['q1', 'q2', 'q3'], 'q ');
+    return wait(320).then(function () {
+      unpinAll();
+      return wait(240).then(function () {
+      var gs = groups();
+      if (gs.length < 2) return { ok: false, detail: 'need 2 turns' };
+      var id = gs[0].id;
+      var pin = pinOf(userOf(gs[0]));
+      if (pin === null) return { ok: false, detail: 'no pin' };
+      pin.click();
+      return wait(360).then(function () {
+        var rows = document.querySelectorAll('[data-chat-turn="' + id + '"]');
+        var marked = 0, railed = 0;
+        for (var i = 0; i < rows.length; i += 1) {
+          if (rows[i].getAttribute('data-ac-pinned') === '1') marked += 1;
+          if (String(getComputedStyle(rows[i]).boxShadow || '').indexOf('inset') >= 0) railed += 1;
+        }
+        var res = { ok: rows.length >= 2 && marked === rows.length && railed === rows.length,
+                    detail: { rows: rows.length, marked: marked, railed: railed, unpinned: false } };
+        /* 收尾：钉住会写进会话记忆，留给后续检查会让它们带着展开态起跑。 */
+        var again = pinOf(userOf(groups()[0]));
+        if (again !== null) again.click();
+        return wait(300).then(function () {
+          var still = document.querySelectorAll('[data-chat-turn="' + id + '"][data-ac-pinned="1"]').length;
+          res.detail.unpinned = still === 0;
+          res.ok = res.ok && still === 0;
+          return res;
+        });
+      });
+      });
+    });
+  },
+
   memoryRestore: function () {
     helpers.replaceSession(['q1', 'q2', 'q3'], 'q ');
     return wait(280).then(function () {

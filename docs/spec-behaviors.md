@@ -126,7 +126,7 @@
 ## 8. 钉住（pins）
 
 - 状态：模块内 `pinned: Set<string>`（turnId），持久化见 §6。
-- 视觉**全由 CSS 画，DOM 里零新增节点**：折叠行的图钉是 `background-image`（`100px center`，无 `data-ac-time` 时 `12px center`，`background-size: 22px 22px`）；可钉未钉 → 灰钉（`#9aa0a6`，`fill-opacity .62`）；已钉 → 金钉（`#f2b705`）+ `box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary,#6f8cff)` + 折叠时叠 `rgba(111,140,255,.12)` 底；展开态被钉 → 气泡左侧画钉 + `padding-left:20px!important`。
+- 视觉**全由 CSS 画，DOM 里零新增节点**：折叠行的图钉是 `background-image`（`100px center`，无 `data-ac-time` 时 `12px center`，`background-size: 22px 22px`）；可钉未钉 → 灰钉（`#9aa0a6`）；已钉 → **红钉（`#e5484d`）且斜置 45°**（斜置写在 SVG 内部的 `rotate(-45 12 12)`，背景图不参与布局）；钉住时该轮**每一行**都带 `data-ac-pinned`，每行一条 `box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary)` 竖线，所以竖线覆盖提问与回答两端；取消钉住后属性撤掉，折叠行回到灰钉直立。
 - 为什么不用真按钮：真机应用是虚拟列表（行元素被回收去显示别的轮次），插进去的按钮会变残影（“一圈两个 📌”就是这么来的）；属性画法没有残影。
 - `paintPins(flow)`（**只遍历 `flow.children`**）：① `id = row.getAttribute('data-chat-turn')`，null 跳过，读抛错 `continue`；② `folded = row.getAttribute('data-ac-line') === '1'`（读抛错 `continue`）；③ `isOn = CFG.pin === true && pinned.has(id)`；④ `hasBubble = folded || (isOn && row.querySelector('[class*="_bubble"]') !== null)`；⑤ `(!isOn && !folded) || (isOn && !hasBubble)` → 移除 `data-ac-pinable`/`data-ac-pinned`/`data-ac-pinlabel` 并 `continue`；⑥ 否则 `data-ac-pinable="1"`、`data-ac-pinlabel = isOn ? t('unpin') : t('pin')`，`isOn` 时 `data-ac-pinned="1"` + `aria-pressed="true"`，否则移除两者。
 - 一个 turn 有两行时钉只画在“带气泡的那一行”（折叠时带 `data-ac-line`，展开时内部有 `_bubble`）；过程节点两样都不是，不画。
@@ -264,11 +264,11 @@
 | `[data-ac-line="1"]` | 折叠行：`position:relative; height:2em; margin:1px 0; overflow:hidden; cursor:pointer; border-radius:8px; transition:background-color .12s ease; background:rgba(127,127,127,.10)`；`>*{visibility:hidden!important}`；`::before` = 时间胶囊（`content:attr(data-ac-time)`、`left:8px`、`width:86px`、`top:50%;translateY(-50%)`、`font-size:11px`、`line-height:18px`、`border-radius:999px`、`background:rgba(127,127,127,.16)`、`color:var(--dsw-alias-label-tertiary,#9aa0a6)`、`tabular-nums`、`opacity:.62`、`pointer-events:none`）；`::after` = 摘要（`content:attr(data-ac-text)`、`left:calc(100px + 22px + 1ch)`、`right:62px`、`top:50%;translateY(-50%)`、`font-size:.92em`、`white-space:nowrap;overflow:hidden;text-overflow:ellipsis`、`color:var(--dsw-alias-label-secondary,#a9a9a9)`）；无 `data-ac-time` 时 `::before{content:none}` 且 `::after{left:calc(12px + 22px + 1ch)}`；hover 背景 `.10` 且 `::after` 转 primary，active `.18`；`::after` 带字体平滑 |
 | `CHEVRON`（内联 SVG data URI） | `polyline 9,6 15,12 9,18`、`stroke #909090`、`stroke-width 2`、`12×12`、viewBox `0 0 24 24`；先作折叠行 `background-image`（`right 9px center` / `12px 12px`） |
 | `[data-ac-line="1"]`（后置同特异度规则） | `background-position:100px center; background-size:22px 22px`，`:not([data-ac-time])` 时 `12px center` —— **覆盖**上面的 chevron 定位/尺寸，但 `background-image` 仍是 chevron |
-| `[data-ac-line="1"][data-ac-pinable="1"]:not([data-ac-pinned="1"])` | 灰钉背景图（`fill #9aa0a6`、`fill-opacity .62`），整条重写 `background-image` |
-| `[data-ac-line="1"][data-ac-pinned="1"]` | 金钉背景图（`fill #f2b705`） |
-| `[data-ac-pinned="1"]` | `box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary,#6f8cff)` |
+| `[data-ac-line="1"]:not([data-ac-pinned="1"])` | 灰钉背景图（`fill #9aa0a6`），整条重写 `background-image` |
+| `[data-ac-line="1"][data-ac-pinned="1"]` | 红钉背景图（`fill #e5484d` + SVG 内 `rotate(-45 12 12)`），排在 `:hover` 规则之后，钉住时悬停也保持斜红 |
+| `[data-ac-pinned="1"]` | `box-shadow: inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)`；属性打在整轮每一行上，竖线因此覆盖问与答 |
 | `[data-ac-pinned="1"][data-ac-line="1"]` | 淡蓝底 `rgba(111,140,255,.12)` |
-| `[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]` | 展开态被钉：气泡左侧金钉 + `background-position:2px 50%`、`background-size:16px 16px`、`padding-left:20px!important` |
+| `[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]` | 展开态被钉：气泡左侧红斜钉 + `background-position:2px 50%`、`background-size:16px 16px`、`padding-left:20px!important` |
 | `.dsh-ac-pinwrap` / `[data-ac-mount="bubble"|"row"]` / `[data-ac-pinbox="1"] … var(--dsh-ac-pinpad)` | **遗留路径**：JS 从不创建 `.dsh-ac-pinwrap`、从不写 `data-ac-pinbox`、从不设 `--dsh-ac-pinpad`；重写可整段丢弃 |
 | `.dsh-ac-day` | `position:sticky; top:0; z-index:3`、`margin:6px 0 2px`、`padding:2px 8px`、`font-size:11px; font-weight:600; letter-spacing:.04em`、`border-radius:6px`、`width:max-content`、`background:color-mix(in srgb,var(--dsw-alias-bg-base,#1e1e1e) 88%,transparent)`、`backdrop-filter:blur(4px)`、`pointer-events:none` |
 | `.dsh-ac-preview` / `.dsh-ac-pv-head` / `.dsh-ac-pv-body` / `.dsh-ac-pv-hint` | 气泡 `fixed; z-index:9999; display:none`、`padding:8px 10px`、`font-size:12px`；正文 `white-space:pre-wrap; word-break:break-word; max-height:9em; overflow:hidden`；head `tabular-nums; opacity:.7`；hint `font-size:10px; opacity:.55` |

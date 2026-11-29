@@ -378,8 +378,14 @@
           keep.add(user);
           const on = S.pinned.has(group.id);
           setAttr(user, ATTR.pinable, '1');
-          if (on) setAttr(user, ATTR.pinned, '1'); else dropAttr(user, ATTR.pinned);
           setAttr(user, ATTR.pinlabel, on ? t('unpin') : t('pin'));
+          /* 左侧竖线是行上的 inset box-shadow：属性打到整轮每一行，
+             问与答才连成一条线；只有提问行有这一条时，答的那半段没有线。 */
+          for (let j = 0; j < group.items.length; j += 1) {
+            const row = group.items[j];
+            keep.add(row);
+            if (on) setAttr(row, ATTR.pinned, '1'); else dropAttr(row, ATTR.pinned);
+          }
         }
       }
       let stale = null;

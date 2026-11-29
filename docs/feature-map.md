@@ -45,8 +45,8 @@
 
 ## 3. 功能清单
 
-- v4 重写（本地，未发布）· v4 rewrite (local, unreleased)
-- 本次更新（3.0）· What's new in 3.0
+- 渲染模型（v4 重写，3.2.0 起已发布）· Render model (v4 rewrite, shipped since 3.2.0)
+- 3.0 更新清单（历史）· What's new in 3.0 (history)
 - 本次更新功能清单（中文）
 - What's new in 3.0 (English)
 - 平台支持与路线图

@@ -14,14 +14,16 @@
 
 ---
 
-## v4 重写（本地，未发布）· v4 rewrite (local, unreleased)
+## 渲染模型（v4 重写，3.2.0 起已发布）· Render model (v4 rewrite, shipped since 3.2.0)
 
 `client.js` 现在是**生成物**：可维护源码在 `rewrite/p1..p7`，用 `python rewrite\build.py` 拼接，
 `python rewrite\build.py --check` 校验二者一致。行为契约、开关、诊断入口与前几版完全相同
-（同一套 17 个场景 / 72 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
+（同一套 19 个场景 / 94 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
+
+当前版本 `3.2.1`，变更说明见 [releases/3.2.1.md](releases/3.2.1.md)；3.2.1 起钉住态图钉为红色斜置，钉住后的左侧竖线覆盖提问与回答两段。
 细节见 [rewrite/README.md](rewrite/README.md) 与 [docs/spec-behaviors.md](docs/spec-behaviors.md) §23。
 
-## 本次更新（3.0）· What's new in 3.0
+## 3.0 更新清单（历史）· What's new in 3.0 (history)
 
 > 下面是本次更新的功能清单，**详细操作说明在正文里**：中文见 [功能与使用](#功能与使用)，English see
 > [Features and usage](#features-and-usage)。
@@ -135,7 +137,7 @@ Fold every interaction in a DSH Web chat into a single line and keep only the la
 | --- | --- |
 | 折叠行 | 灰色底 + 次要色文字，时间更淡 |
 | 展开行 | 原样，无底色 |
-| 钉住行 | 左侧 2px 强调色条；折叠时再叠一层淡蓝底，`📌` 高亮 |
+| 钉住行 | 该轮每行左侧都有 2px 强调色条（覆盖提问与回答）；图钉变红并斜置 45°；折叠时再叠一层淡蓝底 |
 
 #### 3. 钉住与记忆（📌）
 
@@ -193,13 +195,13 @@ localStorage.removeItem('dsh-ac-config'); // 全部恢复默认
 
 ```bash
 # 桌面版（profile=desktop）
-dsh plugin --profile desktop add dsh-session-accordion@2.5.5
+dsh plugin --profile desktop add dsh-session-accordion@3.2.1
 
 # 或免全局安装
-npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@2.5.5
+npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@3.2.1
 
 # Web UI（profile=web）
-dsh plugin --profile web add dsh-session-accordion@2.5.5
+dsh plugin --profile web add dsh-session-accordion@3.2.1
 ```
 
 安装后**完全退出 DSH 再启动**；卸载：
@@ -322,7 +324,7 @@ python "%USERPROFILE%\.dsh\tools\verify-page.py" --root . --page verify/harness.
 - 依赖 DSH 聊天面板的内部 DOM 属性（`data-chat-turn` 等），属**非公开契约**，上游改版可能失效；失效时插件静默不动作，不会破坏界面。
 - 折叠行是自绘的一行，行内链接需先展开再点。
 - 时间取自提问节点的事件时间；极少数节点没有 `time` 时不显示时间，只显示摘要。
-- 未发布到 npm，按上面的本地 link 方式安装。
+- 已发布到 npm（`dsh-session-accordion@3.2.1`）；需要改代码时再按上面的本地 link 方式安装。
 
 ### 同类项目
 
@@ -392,7 +394,7 @@ expand it (others fold back), click it again to fold it. Pinned turns never fold
 | --- | --- |
 | Folded | Grey chip + secondary text colour, dimmer timestamp |
 | Expanded | No chip, plain body |
-| Pinned | 2px accent bar on the left; folded pinned turns also get a light blue tint and a lit `📌` |
+| Pinned | 2px accent rail on every row of the turn (question and answer); the pin turns red and rotates 45°; folded pinned turns also get a light blue tint |
 
 #### Pinning and memory (📌)
 
@@ -439,6 +441,23 @@ Keyboard: `j` / `k` move between folded lines, `Esc` folds everything; interacti
 `aria-*` attributes and an `aria-live` counter.
 
 ### Install
+
+#### npm (recommended)
+
+```bash
+# desktop app
+dsh plugin --profile desktop add dsh-session-accordion@3.2.1
+
+# or without a global install
+npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@3.2.1
+
+# DSH Web UI
+dsh plugin --profile web add dsh-session-accordion@3.2.1
+```
+
+Then fully quit DSH and start it again.
+
+#### Option A: link a local checkout
 
 Prerequisite: a host that runs the DSH Web UI — the Windows/macOS desktop app, or `dsh web` on Linux. The profile name depends on the host: `desktop` for the desktop app, `web` for `dsh web`, or your own name for a custom profile.
 
@@ -546,7 +565,7 @@ It prints `id / expanded / stamp / summary / items` per turn. After an upstream 
 - Relies on internal DOM attributes of the DSH chat panel (`data-chat-turn`, …). That is a **private contract** and may break on an upstream redesign; the plugin then fails safe by doing nothing.
 - The folded row is self-drawn, so links inside a question need one click to expand first.
 - Timestamps come from the question node's event time; the rare node without `time` shows a summary only.
-- Not published to npm; install it through the local link shown above.
+- Published on npm (`dsh-session-accordion@3.2.1`); use the local link above only when you need to modify the code.
 
 ### Similar projects
 

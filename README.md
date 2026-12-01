@@ -137,7 +137,7 @@ Fold every interaction in a DSH Web chat into a single line and keep only the la
 | --- | --- |
 | 折叠行 | 灰色底 + 次要色文字，时间更淡 |
 | 展开行 | 原样，无底色 |
-| 钉住行 | 该轮每行左侧都有 4px 金黄竖线（覆盖提问与回答）；图钉变红并斜置 45°；折叠时再叠一层淡蓝底 |
+| 钉住行 | 该轮每行左侧都有 2px 金黄竖线，线右留 2px 空隙（覆盖提问与回答）；图钉变红并斜置 45°；折叠时再叠一层淡蓝底 |
 
 #### 3. 钉住与记忆（📌）
 
@@ -325,7 +325,7 @@ python "%USERPROFILE%\.dsh\tools\verify-page.py" --root . --page verify/harness.
 - 折叠行是自绘的一行，行内链接需先展开再点。
 - 时间取自提问节点的事件时间；极少数节点没有 `time` 时不显示时间，只显示摘要。
 - 已发布到 npm（`dsh-session-accordion@3.2.1`）；需要改代码时再按上面的本地 link 方式安装。
-- 钉住行的竖线用 `border-left:4px solid #a87b00` 并强制 `box-sizing:border-box`：内容区让出 4px。宿主行若原本是 content-box 且宽度写死，钉住时长文本可能多折一行；宿主行自带的左边框也会被覆盖。
+- 钉住行的竖线用 `border-left:2px solid #a87b00` + `padding-left:2px`，并强制 `box-sizing:border-box`：内容区让出 4px。宿主行若原本是 content-box 且宽度写死，钉住时长文本可能多折一行；宿主行自带的左边框与左内边距（`!important`）会被覆盖；覆盖后钉住时文字的水平位移 = 4px − 宿主原本的 `border-left-width` − 宿主原本的 `padding-left`（两项之和为 4px 才不动，大于 4 向左跳、小于 4 向右跳）。
 
 ### 同类项目
 
@@ -395,7 +395,7 @@ expand it (others fold back), click it again to fold it. Pinned turns never fold
 | --- | --- |
 | Folded | Grey chip + secondary text colour, dimmer timestamp |
 | Expanded | No chip, plain body |
-| Pinned | 4px gold rail on every row of the turn (question and answer); the pin turns red and rotates 45°; folded pinned turns also get a light blue tint |
+| Pinned | 2px gold rail with a 2px gap on every row of the turn (question and answer); the pin turns red and rotates 45°; folded pinned turns also get a light blue tint |
 
 #### Pinning and memory (📌)
 
@@ -567,7 +567,7 @@ It prints `id / expanded / stamp / summary / items` per turn. After an upstream 
 - The folded row is self-drawn, so links inside a question need one click to expand first.
 - Timestamps come from the question node's event time; the rare node without `time` shows a summary only.
 - Published on npm (`dsh-session-accordion@3.2.1`); use the local link above only when you need to modify the code.
-- The pinned rail is a `border-left: 4px solid #a87b00` with forced `box-sizing: border-box`, so the content box gives up 4px. On a host row that is content-box with a fixed width, long text may wrap one line earlier while pinned, and a host-provided left border is overridden.
+- The pinned rail is a `border-left: 2px solid #a87b00` plus `padding-left: 2px`, with forced `box-sizing: border-box`, so the content box gives up 4px. On a host row that is content-box with a fixed width, long text may wrap one line earlier while pinned, and a host-provided left border or left padding is overridden (`!important`); after that override the pinned text shifts by 4px − the host's original `border-left-width` − its original `padding-left` (no shift only when those two add up to 4px).
 
 ### Similar projects
 

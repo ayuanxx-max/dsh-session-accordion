@@ -1394,16 +1394,17 @@ var checks = {
         for (var i = 0; i < rows.length; i += 1) {
           if (rows[i].getAttribute('data-ac-pinned') === '1') marked += 1;
           var cs = getComputedStyle(rows[i]);
-          if (cs.borderLeftWidth === '4px' && cs.borderLeftStyle === 'solid'
+          if (cs.borderLeftWidth === '2px' && cs.borderLeftStyle === 'solid'
               && cs.borderLeftColor === 'rgb(168, 123, 0)') railed += 1;
         }
-        /* 真实 DSH 的行没有内边距，文字从行框左边界起排；这里把 paddingLeft 临时清零复现同形：
-           竖线若参与布局（border 4px），文字必须让出 4px；box-shadow 方案下 gap 恒为 0，会失败。 */
-        var clear = 0, minGap = null;
+        /* 插件用 !important 强制 padding-left:2px，宿主内边距被覆盖，清零无从谈起；这里直接量几何：
+           文字距行框左边界 = 线宽 2px + 空隙 2px，并单独校验空隙 = 让出量 − 线宽 ∈ [1.5, 2.5]px，
+           这样「线不变粗」与「留出 2px 空隙」各自可证；旧 box-shadow 实现下让出量为 0，会红。 */
+        var clear = 0, minGap = null, minAir = null, padOk = 0;
         for (var j = 0; j < rows.length; j += 1) {
           var row = rows[j];
-          var prevPad = row.style.paddingLeft;
-          row.style.paddingLeft = '0px';
+          var rcs = getComputedStyle(row);
+          if (rcs.paddingLeft === '2px') padOk += 1;
           var rr = row.getBoundingClientRect();
           var range = document.createRange();
           range.selectNodeContents(row);
@@ -1412,13 +1413,14 @@ var checks = {
             if (rects[k].width < 1) continue;
             if (best === null || rects[k].left < best) best = rects[k].left;
           }
-          row.style.paddingLeft = prevPad;
-          if (best === null) { clear += 1; continue; }
+          if (best === null) continue;
           var gap = best - rr.left;
           if (minGap === null || gap < minGap) minGap = gap;
-          if (gap >= 3.5) clear += 1;
+          var air = gap - parseFloat(rcs.borderLeftWidth || '0');
+          if (minAir === null || air < minAir) minAir = air;
+          if (gap >= 3.5 && air >= 1.5 && air <= 2.5) clear += 1;
         }
-        /* 反证：把第一条行的 border 临时清零，gap 必须掉到 3.5 以下，
+        /* 反证：把第一条行的 border 与 padding 一起临时清零，让出量必须掉到 1.5 以下，
            否则说明这条断言量的不是竖线（旧 box-shadow 实现常量到 0，因此会红）。 */
         var antiGap = null;
         if (rows.length) {
@@ -1441,10 +1443,11 @@ var checks = {
           r0.style.paddingLeft = keepPad0;
         }
         var res = { ok: rows.length >= 2 && marked === rows.length && railed === rows.length
-                        && clear === rows.length,
-                    detail: { rows: rows.length, marked: marked, railed: railed,
-                              clear: clear, minGap: minGap, antiGap: antiGap, unpinned: false } };
-        res.ok = res.ok && antiGap !== null && antiGap < 3.5;
+                        && padOk === rows.length && clear === rows.length,
+                    detail: { rows: rows.length, marked: marked, railed: railed, pad: padOk,
+                              clear: clear, minGap: minGap, minAir: minAir,
+                              antiGap: antiGap, unpinned: false } };
+        res.ok = res.ok && antiGap !== null && antiGap < 1.5;
         /* 收尾：钉住会写进会话记忆，留给后续检查会让它们带着展开态起跑。 */
         var again = pinOf(userOf(groups()[0]));
         if (again !== null) again.click();

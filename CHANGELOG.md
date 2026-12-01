@@ -23,7 +23,7 @@
   套件 20 场景 / 98 项全通过（`reports/suite-323`），红/绿对照见 `reports/rail11-red`（3.2.2 构建上该检查红）与 `reports/rail323-b`（当前构建绿）。
 - 未验证项：本机无 WSL、也没有 Ubuntu 机器可达，Linux 真机仍需复测；本条目只声明「在本机与
   harness 上通过」，不声明「Ubuntu 已修好」。
-- 发布状态：3.2.3 的 npm 包、GitHub Release 与 tag `v3.2.3` 在本提交之后发布；npm 上可安装的版本以 registry 为准。
+- 已发版 3.2.3（2026-12-01）：npm `dsh-session-accordion@3.2.3`、GitHub Release 与 tag `v3.2.3` 已同步。
 
 ## 3.2.2
 

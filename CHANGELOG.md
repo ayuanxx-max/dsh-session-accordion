@@ -1,13 +1,16 @@
 ## 未发布
 
-**2026-11-29 · 钉住行竖线移到行框外，不再压住每行首字**
+**2026-11-29 · 钉住行竖线改用边框（4px 金黄），不再压住每行首字**
 
-- `[data-ac-pinned="1"]` 的左侧竖线由 `box-shadow:inset 2px 0 0 0` 改为 `border-left:2px solid` 加
-  `box-sizing:border-box`：inset 阴影不参与布局，2px 条压在行内容区左侧，行内第一个字从行框左边界
-  起排时被压住；边框参与布局，文字自动让出 2px，也不依赖祖先 `overflow` 是否裁剪。
-- 自检 `pinRailSpans` 的判据改成「每行 `border-left` 是 2px solid」，并新增几何断言：把 `paddingLeft`
-  临时清零（复现真实 DSH 行无内边距的形态）后，行内最左文字必须让出 ≥1.5px；再加一条反证——把
-  border 宽度也清零时该间距必须掉到 1.5px 以下，否则判为断言失效。旧实现下 `minGap` 与 `antiGap`
+- `[data-ac-pinned="1"]` 的左侧竖线由 `box-shadow:inset 2px 0 0 0` 改为 `border-left:4px solid #a87b00` 加
+  `box-sizing:border-box`：inset 阴影不参与布局，色条压在行内容区左侧，行内第一个字从行框左边界
+  起排时被压住；边框参与布局，文字自动让出整条线宽，也不依赖祖先 `overflow` 是否裁剪。
+  线宽 4px：边框从行框左边界向内容侧加粗，行内文字因此比 2px 版本再让出 2px。
+  颜色取金黄 `#a87b00`：WCAG 相对亮度下对白底 3.8:1、对 #1a1a1a 4.6:1，过非文本 3:1 门槛；
+  亮黄 `#ffc400` 对白底只有 1.6:1，浅色主题近乎不可见，故不取。
+- 自检 `pinRailSpans` 的判据改成「每行 `border-left` 是 4px solid 且颜色为 rgb(168,123,0)」，并新增几何断言：把 `paddingLeft`
+  临时清零（复现真实 DSH 行无内边距的形态）后，行内最左文字必须让出 ≥3.5px；再加一条反证——把
+  border 宽度也清零时该间距必须掉到 3.5px 以下，否则判为断言失效。旧实现下 `minGap` 与 `antiGap`
   同为 0，两条断言一起红。
 
 ## 3.2.1

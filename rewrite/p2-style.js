@@ -54,9 +54,11 @@
       /* 钉住行：红 + 斜；这条排在 :hover 规则之后，钉住时悬停也保持斜置红图钉 */
       '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_TILT_RED + ',' + CHEVRON + '!important}',
 
-      /* 钉住行竖线用 border-left：参与布局，行内文字自动让出 2px，不会压在首字上；
-         box-shadow 不参与布局——inset 会把 2px 条压在内容区左侧（压字），外阴影又依赖祖先不裁剪。 */
-      '[data-ac-pinned="1"]{border-left:2px solid var(--dsw-alias-brand-primary,#2f6bff)!important;',
+      /* 钉住行竖线用 border-left：参与布局，行内文字让出整条线宽（4px），不会压在首字上；
+         box-shadow 不参与布局——inset 会把线条压在内容区左侧（压字），外阴影又依赖祖先不裁剪。
+         颜色金黄 #a87b00：按 WCAG 相对亮度算，对白底 3.8:1、对 #1a1a1a 4.6:1，过非文本 3:1 门槛；
+         纯亮黄 #ffc400 对白底只有 1.6:1，浅色主题几乎看不见，所以不取。 */
+      '[data-ac-pinned="1"]{border-left:4px solid #a87b00!important;',
       'box-sizing:border-box!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
       'background-repeat:no-repeat!important;background-position:left 4px center!important;',

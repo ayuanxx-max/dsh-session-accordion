@@ -1394,10 +1394,11 @@ var checks = {
         for (var i = 0; i < rows.length; i += 1) {
           if (rows[i].getAttribute('data-ac-pinned') === '1') marked += 1;
           var cs = getComputedStyle(rows[i]);
-          if (cs.borderLeftWidth === '2px' && cs.borderLeftStyle === 'solid') railed += 1;
+          if (cs.borderLeftWidth === '4px' && cs.borderLeftStyle === 'solid'
+              && cs.borderLeftColor === 'rgb(168, 123, 0)') railed += 1;
         }
         /* 真实 DSH 的行没有内边距，文字从行框左边界起排；这里把 paddingLeft 临时清零复现同形：
-           竖线若参与布局（border），文字必须让出 2px；box-shadow 方案下 gap 恒为 0，会失败。 */
+           竖线若参与布局（border 4px），文字必须让出 4px；box-shadow 方案下 gap 恒为 0，会失败。 */
         var clear = 0, minGap = null;
         for (var j = 0; j < rows.length; j += 1) {
           var row = rows[j];
@@ -1415,9 +1416,9 @@ var checks = {
           if (best === null) { clear += 1; continue; }
           var gap = best - rr.left;
           if (minGap === null || gap < minGap) minGap = gap;
-          if (gap >= 1.5) clear += 1;
+          if (gap >= 3.5) clear += 1;
         }
-        /* 反证：把第一条行的 border 临时清零，gap 必须掉到 1.5 以下，
+        /* 反证：把第一条行的 border 临时清零，gap 必须掉到 3.5 以下，
            否则说明这条断言量的不是竖线（旧 box-shadow 实现常量到 0，因此会红）。 */
         var antiGap = null;
         if (rows.length) {
@@ -1443,7 +1444,7 @@ var checks = {
                         && clear === rows.length,
                     detail: { rows: rows.length, marked: marked, railed: railed,
                               clear: clear, minGap: minGap, antiGap: antiGap, unpinned: false } };
-        res.ok = res.ok && antiGap !== null && antiGap < 1.5;
+        res.ok = res.ok && antiGap !== null && antiGap < 3.5;
         /* 收尾：钉住会写进会话记忆，留给后续检查会让它们带着展开态起跑。 */
         var again = pinOf(userOf(groups()[0]));
         if (again !== null) again.click();

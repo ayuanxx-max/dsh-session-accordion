@@ -266,7 +266,7 @@
 | `[data-ac-line="1"]`（后置同特异度规则） | `background-position:100px center; background-size:22px 22px`，`:not([data-ac-time])` 时 `12px center` —— **覆盖**上面的 chevron 定位/尺寸，但 `background-image` 仍是 chevron |
 | `[data-ac-line="1"]:not([data-ac-pinned="1"])` | 灰钉背景图（`fill #9aa0a6`），整条重写 `background-image` |
 | `[data-ac-line="1"][data-ac-pinned="1"]` | 红钉背景图（`fill #e5484d` + SVG 内 `rotate(-45 12 12)`），排在 `:hover` 规则之后，钉住时悬停也保持斜红 |
-| `[data-ac-pinned="1"]` | `border-left: 2px solid #a87b00` + `padding-left: 2px` + `box-sizing: border-box`；属性打在整轮每一行上，金黄竖线因此覆盖问与答，线宽 2px 不靠加粗做位移、右侧留 2px 空隙，行内文字让出 4px 不与线相交；颜色按 WCAG 相对亮度取深金（白底 3.8:1、深底 4.6:1），不取对白底仅 1.6:1 的亮黄；失效模式：宿主行若为 content-box 且宽度写死，内容区窄 4px 可能多折一行；宿主自带的左边框与左内边距被 `!important` 覆盖，钉住时文字水平位移 = 4px − 宿主原 `border-left-width` − 宿主原 `padding-left`（两项之和为 4px 才不动） |
+| `[data-ac-pinned="1"]` | `box-shadow: inset 0.67px 0 0 0 #a87b00` + `padding-left: 5px` + `box-sizing: border-box`；属性打在整轮每一行上，金黄细线因此覆盖问与答，线宽 0.67px（原 2px 的三分之一）画在内边距内，行内文字让出 5px 不与线相交；不用 `border-left` 是因为 Chromium 把小于 1px 的边框取整到 1px（DPR 1 实测 computed 1px），阴影不占布局且按亚像素绘制；颜色按 WCAG 相对亮度取深金（白底 3.8:1、深底 4.6:1），不取对白底仅 1.6:1 的亮黄；失效模式：宿主行若为 content-box 且宽度写死，内容区窄 5px 可能多折一行；宿主自带的左内边距被 `!important` 覆盖，钉住时文字水平位移 = 5px − 宿主原 `padding-left`（原值 5px 才不动），宿主自带的左边框不受影响；前提是宿主规则不得把 `padding-left` 压到 0.67px 以下（细线画在内边距里，窄于线宽就会盖字） |
 | `[data-ac-pinned="1"][data-ac-line="1"]` | 淡蓝底 `rgba(111,140,255,.12)` |
 | `[data-ac-pinned="1"]:not([data-ac-line="1"]) [class*="_bubble"]` | 展开态被钉：气泡左侧红斜钉 + `background-position:2px 50%`、`background-size:16px 16px`、`padding-left:20px!important` |
 | `.dsh-ac-pinwrap` / `[data-ac-mount="bubble"|"row"]` / `[data-ac-pinbox="1"] … var(--dsh-ac-pinpad)` | **遗留路径**：JS 从不创建 `.dsh-ac-pinwrap`、从不写 `data-ac-pinbox`、从不设 `--dsh-ac-pinpad`；重写可整段丢弃 |

@@ -1390,21 +1390,25 @@ var checks = {
       pin.click();
       return wait(360).then(function () {
         var rows = document.querySelectorAll('[data-chat-turn="' + id + '"]');
-        var marked = 0, railed = 0;
+        var marked = 0, railed = 0, padOk = 0, railW = null;
         for (var i = 0; i < rows.length; i += 1) {
           if (rows[i].getAttribute('data-ac-pinned') === '1') marked += 1;
           var cs = getComputedStyle(rows[i]);
-          if (cs.borderLeftWidth === '2px' && cs.borderLeftStyle === 'solid'
-              && cs.borderLeftColor === 'rgb(168, 123, 0)') railed += 1;
+          if (cs.paddingLeft === '5px') padOk += 1;
+          /* computed 形如 rgb(168, 123, 0) 0.67px 0px 0px 0px inset */
+          var sh = String(cs.boxShadow || '');
+          var m = /([\d.]+)px 0px 0px 0px inset/.exec(sh);
+          if (m && sh.indexOf('rgb(168, 123, 0)') >= 0) {
+            var w = parseFloat(m[1]);
+            if (w > 0 && w <= 1) { railed += 1; if (railW === null) railW = w; }
+          }
         }
-        /* 插件用 !important 强制 padding-left:2px，宿主内边距被覆盖，清零无从谈起；这里直接量几何：
-           文字距行框左边界 = 线宽 2px + 空隙 2px，并单独校验空隙 = 让出量 − 线宽 ∈ [1.5, 2.5]px，
-           这样「线不变粗」与「留出 2px 空隙」各自可证；旧 box-shadow 实现下让出量为 0，会红。 */
-        var clear = 0, minGap = null, minAir = null, padOk = 0;
+        /* 竖线是 inset 阴影（不占布局），让出量全由 padding-left:5px 给出；这里量：
+           文字距行框左边界 ∈ [4.5, 6.5]px（= 内边距 5px + 宿主行可能自带的 1px 边框），且线宽必须小于该间距
+           （线落在内边距里，不压字）。 */
+        var clear = 0, minGap = null;
         for (var j = 0; j < rows.length; j += 1) {
           var row = rows[j];
-          var rcs = getComputedStyle(row);
-          if (rcs.paddingLeft === '2px') padOk += 1;
           var rr = row.getBoundingClientRect();
           var range = document.createRange();
           range.selectNodeContents(row);
@@ -1416,17 +1420,15 @@ var checks = {
           if (best === null) continue;
           var gap = best - rr.left;
           if (minGap === null || gap < minGap) minGap = gap;
-          var air = gap - parseFloat(rcs.borderLeftWidth || '0');
-          if (minAir === null || air < minAir) minAir = air;
-          if (gap >= 3.5 && air >= 1.5 && air <= 2.5) clear += 1;
+          if (gap >= 4.5 && gap <= 6.5 && railW !== null && railW < gap) clear += 1;
         }
-        /* 反证：把第一条行的 border 与 padding 一起临时清零，让出量必须掉到 1.5 以下，
+        /* 反证：把第一条行的阴影与内边距一起临时清零，让出量必须掉到 1.5 以下，
            否则说明这条断言量的不是竖线（旧 box-shadow 实现常量到 0，因此会红）。 */
         var antiGap = null;
         if (rows.length) {
-          var r0 = rows[0], keepBorder = r0.style.borderLeftWidth, keepPad0 = r0.style.paddingLeft;
+          var r0 = rows[0], keepBorder = r0.style.boxShadow, keepPad0 = r0.style.paddingLeft;
           /* 插件规则带 !important，行内样式必须也用 important 才盖得住 */
-          r0.style.setProperty('border-left-width', '0px', 'important');
+          r0.style.setProperty('box-shadow', 'none', 'important');
           r0.style.setProperty('padding-left', '0px', 'important');
           var rr0 = r0.getBoundingClientRect();
           var range0 = document.createRange();
@@ -1437,15 +1439,15 @@ var checks = {
             if (best0 === null || rects0[k0].left < best0) best0 = rects0[k0].left;
           }
           if (best0 !== null) antiGap = best0 - rr0.left;
-          r0.style.removeProperty('border-left-width');
+          r0.style.removeProperty('box-shadow');
           r0.style.removeProperty('padding-left');
-          r0.style.borderLeftWidth = keepBorder;
+          r0.style.boxShadow = keepBorder;
           r0.style.paddingLeft = keepPad0;
         }
         var res = { ok: rows.length >= 2 && marked === rows.length && railed === rows.length
                         && padOk === rows.length && clear === rows.length,
                     detail: { rows: rows.length, marked: marked, railed: railed, pad: padOk,
-                              clear: clear, minGap: minGap, minAir: minAir,
+                              clear: clear, minGap: minGap, railW: railW,
                               antiGap: antiGap, unpinned: false } };
         res.ok = res.ok && antiGap !== null && antiGap < 1.5;
         /* 收尾：钉住会写进会话记忆，留给后续检查会让它们带着展开态起跑。 */

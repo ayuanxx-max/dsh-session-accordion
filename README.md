@@ -137,7 +137,7 @@ Fold every interaction in a DSH Web chat into a single line and keep only the la
 | --- | --- |
 | 折叠行 | 灰色底 + 次要色文字，时间更淡 |
 | 展开行 | 原样，无底色 |
-| 钉住行 | 该轮每行左侧都有 2px 金黄竖线，线右留 2px 空隙（覆盖提问与回答）；图钉变红并斜置 45°；折叠时再叠一层淡蓝底 |
+| 钉住行 | 该轮每行左侧都有约 0.67px 的金黄细线，线右留约 4.3px 空隙（5px 内边距减去线宽；覆盖提问与回答）；图钉变红并斜置 45°；折叠时再叠一层淡蓝底 |
 
 #### 3. 钉住与记忆（📌）
 
@@ -325,7 +325,7 @@ python "%USERPROFILE%\.dsh\tools\verify-page.py" --root . --page verify/harness.
 - 折叠行是自绘的一行，行内链接需先展开再点。
 - 时间取自提问节点的事件时间；极少数节点没有 `time` 时不显示时间，只显示摘要。
 - 已发布到 npm（`dsh-session-accordion@3.2.1`）；需要改代码时再按上面的本地 link 方式安装。
-- 钉住行的竖线用 `border-left:2px solid #a87b00` + `padding-left:2px`，并强制 `box-sizing:border-box`：内容区让出 4px。宿主行若原本是 content-box 且宽度写死，钉住时长文本可能多折一行；宿主行自带的左边框与左内边距（`!important`）会被覆盖；覆盖后钉住时文字的水平位移 = 4px − 宿主原本的 `border-left-width` − 宿主原本的 `padding-left`（两项之和为 4px 才不动，大于 4 向左跳、小于 4 向右跳）。
+- 钉住行的竖线用 `box-shadow:inset 0.67px 0 0 0 #a87b00` 画在内边距里，`padding-left:5px` 负责让位：内容区让出 5px。之所以不用 `border-left:0.67px`，是因为 Chromium 会把小于 1px 的边框取整到 1px（DPR 1 实测 computed 为 1px），拿不到三分之一；阴影不占布局且按亚像素绘制，观感随 DPR 略有差异。宿主行若原本是 content-box 且宽度写死，钉住时长文本可能多折一行；宿主行自带的左内边距会被 `padding-left:5px!important` 覆盖（宿主左边框不受影响）；覆盖后钉住时文字的水平位移 = 5px − 宿主原本的 `padding-left`（原值 5px 才不动，大于 5 向左跳、小于 5 向右跳）。前置条件：宿主规则不得用内联 `!important` 或更高特异性把 `padding-left` 压到 0.67px 以下——细线画在内边距里，内边距一旦小于线宽就会重新盖住首字，此时代码按文档口径失效。
 
 ### 同类项目
 
@@ -395,7 +395,7 @@ expand it (others fold back), click it again to fold it. Pinned turns never fold
 | --- | --- |
 | Folded | Grey chip + secondary text colour, dimmer timestamp |
 | Expanded | No chip, plain body |
-| Pinned | 2px gold rail with a 2px gap on every row of the turn (question and answer); the pin turns red and rotates 45°; folded pinned turns also get a light blue tint |
+| Pinned | a ~0.67px gold hairline with a ~4.3px gap on every row of the turn (5px padding minus the line; question and answer); the pin turns red and rotates 45°; folded pinned turns also get a light blue tint |
 
 #### Pinning and memory (📌)
 
@@ -567,7 +567,7 @@ It prints `id / expanded / stamp / summary / items` per turn. After an upstream 
 - The folded row is self-drawn, so links inside a question need one click to expand first.
 - Timestamps come from the question node's event time; the rare node without `time` shows a summary only.
 - Published on npm (`dsh-session-accordion@3.2.1`); use the local link above only when you need to modify the code.
-- The pinned rail is a `border-left: 2px solid #a87b00` plus `padding-left: 2px`, with forced `box-sizing: border-box`, so the content box gives up 4px. On a host row that is content-box with a fixed width, long text may wrap one line earlier while pinned, and a host-provided left border or left padding is overridden (`!important`); after that override the pinned text shifts by 4px − the host's original `border-left-width` − its original `padding-left` (no shift only when those two add up to 4px).
+- The pinned rail is drawn with `box-shadow: inset 0.67px 0 0 0 #a87b00` inside the padding box, while `padding-left: 5px` makes the room: the content box gives up 5px. A `border-left: 0.67px` is not used because Chromium rounds sub-1px borders up to 1px (computed 1px at DPR 1), which loses the one-third; a shadow takes no layout space and paints sub-pixel, so the look varies slightly with DPR. On a host row that is content-box with a fixed width, long text may wrap one line earlier while pinned, and a host-provided left padding is overridden by `padding-left: 5px !important` (the host's own left border is left untouched); after that override the pinned text shifts by 5px − the host's original `padding-left` (no shift only when it was 5px). Precondition: no host rule may force `padding-left` below 0.67px with an inline `!important` or higher specificity — the hairline is painted inside the padding, so a padding narrower than the line would cover the first glyph again.
 
 ### Similar projects
 

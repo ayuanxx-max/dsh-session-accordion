@@ -337,13 +337,13 @@ window.__ModuleLoader__.load({
       /* 钉住行：红 + 斜；这条排在 :hover 规则之后，钉住时悬停也保持斜置红图钉 */
       '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_TILT_RED + ',' + CHEVRON + '!important}',
 
-      /* 钉住行竖线 = 2px 边框 + 2px 内边距：线宽保持 2px（不靠加粗做位移），右边空出 2px，
-         行内文字总共让出 4px，线不碰首字。box-shadow 不参与布局——inset 会把线条压在内容区
-         左侧（压字），外阴影又依赖祖先不裁剪。
+      /* 钉住行竖线 = inset 阴影 0.67px（原 2px 的三分之一）+ 内边距 5px 让出空隙。
+         边框做不到 1/3：Chromium 会把小于 1px 的 border 取整到 1px（DPR 1 实测 computed 1px）；
+         inset 阴影不占布局、按亚像素绘制，能真的画出 0.67px，且只落在内边距里、不压字。
          颜色金黄 #a87b00：按 WCAG 相对亮度算，对白底 3.8:1、对 #1a1a1a 4.6:1，过非文本 3:1 门槛；
          纯亮黄 #ffc400 对白底只有 1.6:1，浅色主题几乎看不见，所以不取。 */
-      '[data-ac-pinned="1"]{border-left:2px solid #a87b00!important;',
-      'padding-left:2px!important;box-sizing:border-box!important}',
+      '[data-ac-pinned="1"]{box-shadow:inset 0.67px 0 0 0 #a87b00!important;',
+      'padding-left:5px!important;box-sizing:border-box!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
       'background-repeat:no-repeat!important;background-position:left 4px center!important;',
       'background-size:14px 14px!important;padding-left:24px!important}',

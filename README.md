@@ -18,7 +18,7 @@
 
 `client.js` 现在是**生成物**：可维护源码在 `rewrite/p1..p7`，用 `python rewrite\build.py` 拼接，
 `python rewrite\build.py --check` 校验二者一致。行为契约、开关、诊断入口与前几版完全相同
-（同一套 20 个场景 / 97 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
+（同一套 20 个场景 / 98 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
 
 当前版本 `3.2.2`，变更说明见 [releases/3.2.2.md](releases/3.2.2.md)；3.2.1 起钉住态图钉为红色斜置，钉住后的左侧竖线覆盖提问与回答两段。
 细节见 [rewrite/README.md](rewrite/README.md) 与 [docs/spec-behaviors.md](docs/spec-behaviors.md) §23。

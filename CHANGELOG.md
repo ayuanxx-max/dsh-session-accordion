@@ -1,3 +1,30 @@
+## Unreleased
+
+**跨平台加固：钉住竖线在特异性不高于 (0,3,0) 的宿主主题下不再被覆盖（Linux 反馈：竖线不移位、颜色仍是宿主白边）**
+
+- 规则特异性从 `(0,1,0)` 抬到 `(0,3,0)`（`[data-ac-pinned="1"]` 重复三次）。可证口径：
+  压过此前同属性、特异性 ≤ `(0,3,0)` 的宿主 `!important` 规则；宿主规则到 `(0,4,0)` 及以上、
+  或写成内联 `!important` 时仍会覆盖，这是**尚未消除的上限**，由 `railBeatsHostTheme` 实测记录。
+  「宿主主题覆盖」只是对该 Linux 现象最可能的解释，尚未在 Ubuntu 真机证实。
+- 同时声明 `padding-left: 5px` 与 `padding-inline-start: 5px`，兼容只认逻辑属性的引擎；两者在
+  horizontal-tb + LTR 下映射到同一边、同值不叠加。RTL 与 vertical writing mode 不在本次适用范围。
+- 不改宿主边框：上一稿的 `border-left-color: #a87b00` 会把宿主自带的 1px 左边框也染成金黄，
+  可见金黄区从 0.67px 变成 1.67px，与本文件、README、`docs/spec-behaviors.md` 及 REQ-25 的
+  「宿主自带左边框不受影响」冲突，已撤销。竖线仍为 inset 阴影 0.67px，落在 5px 内边距里。
+- 新增诊断 `window.__acRailProbe()`：读回钉住行 computed 的 `padding-left / padding-inline-start /
+  box-shadow / border-left`，用于分辨「规则没命中」与「被宿主覆盖」。
+- 新增检查 `railBeatsHostTheme`（红/绿对照）：先注入 `(0,2,0)` 的竞争性宿主规则，断言本插件仍为
+  5px 内边距 + inset 阴影；再注入 `(0,3,1)` 规则（`body[data-theme] .ac-host-row.ac-host-row`），
+  断言确实被覆盖（记录上限）；撤掉 `(0,3,1)` 后在 `(0,2,0)` 仍在的情况下再测一次（重复对照），
+  随后移除全部注入规则，断言内边距恢复 5px、钉住状态退出。该用例在 3.2.2 构建上必红
+  （`(0,1,0)` 输给 `(0,2,0)`），构成本轮主张的证据。
+- 自检加强：`pinRailSpans` 额外断言 computed `padding-inline-start === 5px`，并核对 `__acRailProbe()`
+  返回的每行都带 `inset` 阴影与 5px 内边距（旧构建没有该 API 时此子断言跳过，detail 里 probe 为 null）；
+  套件 20 场景 / 98 项全通过（`reports/suite-rail11`），红/绿对照见 `reports/rail11-red`（3.2.2 构建上该检查红）与 `reports/rail11-b`（当前构建绿）。
+- 未验证项：本机无 WSL、也没有 Ubuntu 机器可达，Linux 真机仍需复测；本条目只声明「在本机与
+  harness 上通过」，不声明「Ubuntu 已修好」。
+- 未发版：按仓库规则，无「发布 x.x.x」口令不 bump 版本、不推 tag、不发 npm。
+
 ## 3.2.2
 
 **2026-12-01 · 钉住竖线改为 0.67px 发丝线并让出 5px；帧预算复核与 3.2.1 持平**

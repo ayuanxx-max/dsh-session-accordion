@@ -1394,7 +1394,8 @@ var checks = {
         for (var i = 0; i < rows.length; i += 1) {
           if (rows[i].getAttribute('data-ac-pinned') === '1') marked += 1;
           var cs = getComputedStyle(rows[i]);
-          if (cs.paddingLeft === '5px') padOk += 1;
+          var padS = cs.paddingInlineStart || cs.getPropertyValue('padding-inline-start');
+          if (cs.paddingLeft === '5px' && padS === '5px') padOk += 1;
           /* computed 形如 rgb(168, 123, 0) 0.67px 0px 0px 0px inset */
           var sh = String(cs.boxShadow || '');
           var m = /([\d.]+)px 0px 0px 0px inset/.exec(sh);
@@ -1424,6 +1425,10 @@ var checks = {
         }
         /* 反证：把第一条行的阴影与内边距一起临时清零，让出量必须掉到 1.5 以下，
            否则说明这条断言量的不是竖线（旧 box-shadow 实现常量到 0，因此会红）。 */
+        var probe = typeof window.__acRailProbe === 'function' ? window.__acRailProbe() : null;
+        var probeOk = probe === null ? true : (probe.rows.length >= 2 && probe.rows.every(function (r) {
+          return r.paddingLeft === '5px' && String(r.boxShadow).indexOf('inset') >= 0;
+        }));
         var antiGap = null;
         if (rows.length) {
           var r0 = rows[0], keepBorder = r0.style.boxShadow, keepPad0 = r0.style.paddingLeft;
@@ -1445,10 +1450,10 @@ var checks = {
           r0.style.paddingLeft = keepPad0;
         }
         var res = { ok: rows.length >= 2 && marked === rows.length && railed === rows.length
-                        && padOk === rows.length && clear === rows.length,
+                        && padOk === rows.length && clear === rows.length && probeOk,
                     detail: { rows: rows.length, marked: marked, railed: railed, pad: padOk,
                               clear: clear, minGap: minGap, railW: railW,
-                              antiGap: antiGap, unpinned: false } };
+                              antiGap: antiGap, probeOk: probeOk, probe: probe, unpinned: false } };
         res.ok = res.ok && antiGap !== null && antiGap < 1.5;
         /* 收尾：钉住会写进会话记忆，留给后续检查会让它们带着展开态起跑。 */
         var again = pinOf(userOf(groups()[0]));
@@ -1460,6 +1465,73 @@ var checks = {
           return res;
         });
       });
+      });
+    });
+  },
+
+  /* 竞争性宿主主题的红/绿对照：本插件规则升到 (0,3,0) 后，必须压过 (0,2,0) 的宿主
+     !important 规则；宿主到 (0,3,1) 时应被压过——那条被压过的情况如实记录为已知上限。
+     旧构建（3.2.2 的 (0,1,0)）在 lowWin 上必红，这就是本轮的对照证据。 */
+  railBeatsHostTheme: function () {
+    unpinAll();
+    helpers.replaceSession(['q1', 'q2'], 'q ');
+    return wait(300).then(function () {
+      unpinAll();
+      return wait(220).then(function () {
+        var gs = groups();
+        if (gs.length < 1) return { ok: false, detail: 'need a turn' };
+        var g = gs[0];
+        var pin = pinOf(userOf(g));
+        if (pin === null) return { ok: false, detail: 'no pin' };
+        pin.click();
+        return wait(340).then(function () {
+          var id = g.id;
+          function rowsAll() { return document.querySelectorAll('[data-chat-turn="' + id + '"]'); }
+          if (rowsAll().length < 2) return { ok: false, detail: 'need 2 rows' };
+          function mark() {
+            var rs = rowsAll();
+            for (var i = 0; i < rs.length; i += 1) rs[i].classList.add('ac-host-row');
+            return rs;
+          }
+          function styleTo(id2, css) {
+            var old = document.getElementById(id2);
+            if (old !== null) old.remove();
+            var s = document.createElement('style');
+            s.id = id2;
+            s.textContent = css;
+            document.head.appendChild(s);
+            return s;
+          }
+          function first() { mark(); return rowsAll()[0]; }
+          document.body.setAttribute('data-theme', 'light');
+          var lowCss = '[data-theme] .ac-host-row{box-shadow:none!important;padding-left:0!important;padding-inline-start:0!important}';
+          styleTo('ac-host-low', lowCss);
+          var low = getComputedStyle(first());
+          var lowPad = low.paddingLeft, lowShadow = String(low.boxShadow);
+          var lowWin = lowPad === '5px' && lowShadow.indexOf('inset') >= 0;
+          var highCss = 'body[data-theme] .ac-host-row.ac-host-row{box-shadow:none!important;padding-left:0!important;padding-inline-start:0!important}';
+          styleTo('ac-host-high', highCss);
+          var high = getComputedStyle(first());
+          var highPad = high.paddingLeft, highShadow = String(high.boxShadow);
+          var knownLoss = highPad === '0px' && highShadow.indexOf('inset') < 0;
+          document.getElementById('ac-host-high').remove();
+          /* 此刻 (0,2,0) 规则仍在文档里，这一测只是重复对照；真正的恢复在全部规则移除之后。 */
+          var lowStillWins = getComputedStyle(first()).paddingLeft === '5px';
+          document.getElementById('ac-host-low').remove();
+          var restored = getComputedStyle(first()).paddingLeft === '5px';
+          var rs = rowsAll();
+          for (var i2 = 0; i2 < rs.length; i2 += 1) rs[i2].classList.remove('ac-host-row');
+          document.body.removeAttribute('data-theme');
+          var again = pinOf(userOf(groups()[0]));
+          if (again !== null) again.click();
+          return wait(260).then(function () {
+            var still = document.querySelectorAll('[data-chat-turn="' + id + '"][data-ac-pinned="1"]').length;
+            return { ok: lowWin && knownLoss && lowStillWins && restored && still === 0,
+                     detail: { lowWin: lowWin, knownLoss: knownLoss, lowStillWins: lowStillWins,
+                               restored: restored, unpinned: still === 0,
+                               lowPad: lowPad, highPad: highPad } };
+          });
+        });
       });
     });
   },

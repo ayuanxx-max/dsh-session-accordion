@@ -586,12 +586,31 @@
       return true;
     }
 
+    /** 跨平台诊断：读回钉住行实际生效的竖线相关样式，用来分辨「规则没命中」与「被宿主覆盖」。 */
+    function railProbe() {
+      const rows = [];
+      const nodes = document.querySelectorAll('[data-ac-pinned="1"]');
+      for (let i = 0; i < nodes.length && i < 4; i += 1) {
+        let cs = null;
+        try { cs = getComputedStyle(nodes[i]); } catch (err) { cs = null; }
+        if (cs === null) continue;
+        rows.push({
+          paddingLeft: cs.paddingLeft,
+          paddingInlineStart: cs.paddingInlineStart !== undefined ? cs.paddingInlineStart : cs.getPropertyValue('padding-inline-start'),
+          boxShadow: cs.boxShadow,
+          borderLeft: cs.borderLeftWidth + ' ' + cs.borderLeftStyle + ' ' + cs.borderLeftColor,
+        });
+      }
+      return { pinned: nodes.length, rows: rows };
+    }
+
     function installGlobals() {
       try {
         window.__acDiag = diagApi;
         window.__acDiagOnce = diagOnce;
         window.__acDiagClear = diagClear;
         window.__acReport = report;
+        window.__acRailProbe = railProbe;
         window.__acAudit = audit;
         window.__acConfig = config;
         window.__acStop = stop;

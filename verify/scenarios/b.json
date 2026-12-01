@@ -32,6 +32,10 @@
     {
       "js": "window.__check.pinRailSpans()",
       "name": "pinRailSpans"
+    },
+    {
+      "name": "railBeatsHostTheme",
+      "js": "window.__check.railBeatsHostTheme()"
     }
   ]
 }

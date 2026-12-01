@@ -59,15 +59,23 @@
          inset 阴影不占布局、按亚像素绘制，能真的画出 0.67px，且只落在内边距里、不压字。
          颜色金黄 #a87b00：按 WCAG 相对亮度算，对白底 3.8:1、对 #1a1a1a 4.6:1，过非文本 3:1 门槛；
          纯亮黄 #ffc400 对白底只有 1.6:1，浅色主题几乎看不见，所以不取。 */
-      '[data-ac-pinned="1"]{box-shadow:inset 0.67px 0 0 0 #a87b00!important;',
-      'padding-left:5px!important;box-sizing:border-box!important}',
+      /* 跨平台：选择器重复三次把特异性抬到 (0,3,0)，压过此前同属性、特异性更低的宿主
+         !important 规则（Linux 版 DSH 主题出现过这种覆盖：内边距不生效、阴影不显示）。
+         注意上限：宿主规则若到 (0,4,0) 及以上，或写成内联 !important，仍然会覆盖本规则，
+         harness 的 railBeatsHostTheme 会把这条上限实测出来。
+         padding-left 与 padding-inline-start 同值并列声明，兼容只认逻辑属性的引擎；两者在
+         horizontal-tb + LTR 下映射到同一边，不叠加。竖线仍是 inset 阴影，宿主自带左边框
+         不改色（保持「1px 宿主边框 + 0.67px 发丝线」的既有契约）。 */
+      '[data-ac-pinned="1"][data-ac-pinned="1"][data-ac-pinned="1"]{box-shadow:inset 0.67px 0 0 0 #a87b00!important;',
+      'padding-left:5px!important;padding-inline-start:5px!important;',
+      'box-sizing:border-box!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
       'background-repeat:no-repeat!important;background-position:left 4px center!important;',
       'background-size:14px 14px!important;padding-left:24px!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_RED + '!important}',
       '[data-ac-pinned="1"][data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_TILT_RED + '!important}',
       /* 钉住轮恒为展开态（p4-render.js 的 expanded 判定），图钉实际画在气泡上；
-         上面那条 pinable:hover 特异性更高（0,4,0 + 气泡类），所以钉住时必须再补一条同特异性的悬停规则，
+         上面那条 pinable:hover 特异性更高（0,4,0 + 气泡类），所以钉住时必须再补一条特异性更高（0,5,0 + 气泡类）的悬停规则，
          否则「点完图钉、指针还在气泡上」显示的是未钉住的直立红钉。 */
       '[data-ac-pinned="1"][data-ac-pinable="1"]:not([data-ac-line="1"]):hover [class*="_bubble"]{background-image:' + PIN_TILT_RED + '!important}',
       '[data-ac-pinned="1"][data-ac-line="1"]{background-color:rgba(111,140,255,.12)!important;cursor:pointer}',

@@ -1,4 +1,4 @@
-## Unreleased
+## 3.2.3 (2026-12-01)
 
 **跨平台加固：钉住竖线在特异性不高于 (0,3,0) 的宿主主题下不再被覆盖（Linux 反馈：竖线不移位、颜色仍是宿主白边）**
 
@@ -20,10 +20,10 @@
   （`(0,1,0)` 输给 `(0,2,0)`），构成本轮主张的证据。
 - 自检加强：`pinRailSpans` 额外断言 computed `padding-inline-start === 5px`，并核对 `__acRailProbe()`
   返回的每行都带 `inset` 阴影与 5px 内边距（旧构建没有该 API 时此子断言跳过，detail 里 probe 为 null）；
-  套件 20 场景 / 98 项全通过（`reports/suite-rail11`），红/绿对照见 `reports/rail11-red`（3.2.2 构建上该检查红）与 `reports/rail11-b`（当前构建绿）。
+  套件 20 场景 / 98 项全通过（`reports/suite-323`），红/绿对照见 `reports/rail11-red`（3.2.2 构建上该检查红）与 `reports/rail323-b`（当前构建绿）。
 - 未验证项：本机无 WSL、也没有 Ubuntu 机器可达，Linux 真机仍需复测；本条目只声明「在本机与
   harness 上通过」，不声明「Ubuntu 已修好」。
-- 未发版：按仓库规则，无「发布 x.x.x」口令不 bump 版本、不推 tag、不发 npm。
+- 发布状态：3.2.3 的 npm 包、GitHub Release 与 tag `v3.2.3` 在本提交之后发布；npm 上可安装的版本以 registry 为准。
 
 ## 3.2.2
 

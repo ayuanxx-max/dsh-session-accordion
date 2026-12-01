@@ -20,7 +20,7 @@
 `python rewrite\build.py --check` 校验二者一致。行为契约、开关、诊断入口与前几版完全相同
 （同一套 20 个场景 / 98 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
 
-当前版本 `3.2.2`，变更说明见 [releases/3.2.2.md](releases/3.2.2.md)；3.2.1 起钉住态图钉为红色斜置，钉住后的左侧竖线覆盖提问与回答两段。
+当前版本 `3.2.3`，变更说明见 [releases/3.2.3.md](releases/3.2.3.md)；3.2.1 起钉住态图钉为红色斜置，钉住后的左侧竖线覆盖提问与回答两段。
 细节见 [rewrite/README.md](rewrite/README.md) 与 [docs/spec-behaviors.md](docs/spec-behaviors.md) §23。
 
 ## 3.0 更新清单（历史）· What's new in 3.0 (history)

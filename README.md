@@ -18,9 +18,9 @@
 
 `client.js` 现在是**生成物**：可维护源码在 `rewrite/p1..p7`，用 `python rewrite\build.py` 拼接，
 `python rewrite\build.py --check` 校验二者一致。行为契约、开关、诊断入口与前几版完全相同
-（同一套 19 个场景 / 94 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
+（同一套 20 个场景 / 97 项检查），差别只在内部：一趟渲染、单一 DOM 写入口、零补丁。
 
-当前版本 `3.2.1`，变更说明见 [releases/3.2.1.md](releases/3.2.1.md)；3.2.1 起钉住态图钉为红色斜置，钉住后的左侧竖线覆盖提问与回答两段。
+当前版本 `3.2.2`，变更说明见 [releases/3.2.2.md](releases/3.2.2.md)；3.2.1 起钉住态图钉为红色斜置，钉住后的左侧竖线覆盖提问与回答两段。
 细节见 [rewrite/README.md](rewrite/README.md) 与 [docs/spec-behaviors.md](docs/spec-behaviors.md) §23。
 
 ## 3.0 更新清单（历史）· What's new in 3.0 (history)
@@ -195,13 +195,13 @@ localStorage.removeItem('dsh-ac-config'); // 全部恢复默认
 
 ```bash
 # 桌面版（profile=desktop）
-dsh plugin --profile desktop add dsh-session-accordion@3.2.1
+dsh plugin --profile desktop add dsh-session-accordion@3.2.2
 
 # 或免全局安装
-npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@3.2.1
+npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@3.2.2
 
 # Web UI（profile=web）
-dsh plugin --profile web add dsh-session-accordion@3.2.1
+dsh plugin --profile web add dsh-session-accordion@3.2.2
 ```
 
 安装后**完全退出 DSH 再启动**；卸载：
@@ -324,7 +324,7 @@ python "%USERPROFILE%\.dsh\tools\verify-page.py" --root . --page verify/harness.
 - 依赖 DSH 聊天面板的内部 DOM 属性（`data-chat-turn` 等），属**非公开契约**，上游改版可能失效；失效时插件静默不动作，不会破坏界面。
 - 折叠行是自绘的一行，行内链接需先展开再点。
 - 时间取自提问节点的事件时间；极少数节点没有 `time` 时不显示时间，只显示摘要。
-- 已发布到 npm（`dsh-session-accordion@3.2.1`）；需要改代码时再按上面的本地 link 方式安装。
+- 已发布到 npm（`dsh-session-accordion@3.2.2`）；需要改代码时再按上面的本地 link 方式安装。
 - 钉住行的竖线用 `box-shadow:inset 0.67px 0 0 0 #a87b00` 画在内边距里，`padding-left:5px` 负责让位：内容区让出 5px。之所以不用 `border-left:0.67px`，是因为 Chromium 会把小于 1px 的边框取整到 1px（DPR 1 实测 computed 为 1px），拿不到三分之一；阴影不占布局且按亚像素绘制，观感随 DPR 略有差异。宿主行若原本是 content-box 且宽度写死，钉住时长文本可能多折一行；宿主行自带的左内边距会被 `padding-left:5px!important` 覆盖（宿主左边框不受影响）；覆盖后钉住时文字的水平位移 = 5px − 宿主原本的 `padding-left`（原值 5px 才不动，大于 5 向左跳、小于 5 向右跳）。前置条件：宿主规则不得用内联 `!important` 或更高特异性把 `padding-left` 压到 0.67px 以下——细线画在内边距里，内边距一旦小于线宽就会重新盖住首字，此时代码按文档口径失效。
 
 ### 同类项目
@@ -447,13 +447,13 @@ Keyboard: `j` / `k` move between folded lines, `Esc` folds everything; interacti
 
 ```bash
 # desktop app
-dsh plugin --profile desktop add dsh-session-accordion@3.2.1
+dsh plugin --profile desktop add dsh-session-accordion@3.2.2
 
 # or without a global install
-npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@3.2.1
+npx -y @deepseek-ai/dsh plugin --profile desktop add dsh-session-accordion@3.2.2
 
 # DSH Web UI
-dsh plugin --profile web add dsh-session-accordion@3.2.1
+dsh plugin --profile web add dsh-session-accordion@3.2.2
 ```
 
 Then fully quit DSH and start it again.
@@ -566,7 +566,7 @@ It prints `id / expanded / stamp / summary / items` per turn. After an upstream 
 - Relies on internal DOM attributes of the DSH chat panel (`data-chat-turn`, …). That is a **private contract** and may break on an upstream redesign; the plugin then fails safe by doing nothing.
 - The folded row is self-drawn, so links inside a question need one click to expand first.
 - Timestamps come from the question node's event time; the rare node without `time` shows a summary only.
-- Published on npm (`dsh-session-accordion@3.2.1`); use the local link above only when you need to modify the code.
+- Published on npm (`dsh-session-accordion@3.2.2`); use the local link above only when you need to modify the code.
 - The pinned rail is drawn with `box-shadow: inset 0.67px 0 0 0 #a87b00` inside the padding box, while `padding-left: 5px` makes the room: the content box gives up 5px. A `border-left: 0.67px` is not used because Chromium rounds sub-1px borders up to 1px (computed 1px at DPR 1), which loses the one-third; a shadow takes no layout space and paints sub-pixel, so the look varies slightly with DPR. On a host row that is content-box with a fixed width, long text may wrap one line earlier while pinned, and a host-provided left padding is overridden by `padding-left: 5px !important` (the host's own left border is left untouched); after that override the pinned text shifts by 5px − the host's original `padding-left` (no shift only when it was 5px). Precondition: no host rule may force `padding-left` below 0.67px with an inline `!important` or higher specificity — the hairline is painted inside the padding, so a padding narrower than the line would cover the first glyph again.
 
 ### Similar projects

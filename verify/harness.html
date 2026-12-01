@@ -1393,10 +1393,57 @@ var checks = {
         var marked = 0, railed = 0;
         for (var i = 0; i < rows.length; i += 1) {
           if (rows[i].getAttribute('data-ac-pinned') === '1') marked += 1;
-          if (String(getComputedStyle(rows[i]).boxShadow || '').indexOf('inset') >= 0) railed += 1;
+          var cs = getComputedStyle(rows[i]);
+          if (cs.borderLeftWidth === '2px' && cs.borderLeftStyle === 'solid') railed += 1;
         }
-        var res = { ok: rows.length >= 2 && marked === rows.length && railed === rows.length,
-                    detail: { rows: rows.length, marked: marked, railed: railed, unpinned: false } };
+        /* 真实 DSH 的行没有内边距，文字从行框左边界起排；这里把 paddingLeft 临时清零复现同形：
+           竖线若参与布局（border），文字必须让出 2px；box-shadow 方案下 gap 恒为 0，会失败。 */
+        var clear = 0, minGap = null;
+        for (var j = 0; j < rows.length; j += 1) {
+          var row = rows[j];
+          var prevPad = row.style.paddingLeft;
+          row.style.paddingLeft = '0px';
+          var rr = row.getBoundingClientRect();
+          var range = document.createRange();
+          range.selectNodeContents(row);
+          var rects = range.getClientRects(), best = null;
+          for (var k = 0; k < rects.length; k += 1) {
+            if (rects[k].width < 1) continue;
+            if (best === null || rects[k].left < best) best = rects[k].left;
+          }
+          row.style.paddingLeft = prevPad;
+          if (best === null) { clear += 1; continue; }
+          var gap = best - rr.left;
+          if (minGap === null || gap < minGap) minGap = gap;
+          if (gap >= 1.5) clear += 1;
+        }
+        /* 反证：把第一条行的 border 临时清零，gap 必须掉到 1.5 以下，
+           否则说明这条断言量的不是竖线（旧 box-shadow 实现常量到 0，因此会红）。 */
+        var antiGap = null;
+        if (rows.length) {
+          var r0 = rows[0], keepBorder = r0.style.borderLeftWidth, keepPad0 = r0.style.paddingLeft;
+          /* 插件规则带 !important，行内样式必须也用 important 才盖得住 */
+          r0.style.setProperty('border-left-width', '0px', 'important');
+          r0.style.setProperty('padding-left', '0px', 'important');
+          var rr0 = r0.getBoundingClientRect();
+          var range0 = document.createRange();
+          range0.selectNodeContents(r0);
+          var rects0 = range0.getClientRects(), best0 = null;
+          for (var k0 = 0; k0 < rects0.length; k0 += 1) {
+            if (rects0[k0].width < 1) continue;
+            if (best0 === null || rects0[k0].left < best0) best0 = rects0[k0].left;
+          }
+          if (best0 !== null) antiGap = best0 - rr0.left;
+          r0.style.removeProperty('border-left-width');
+          r0.style.removeProperty('padding-left');
+          r0.style.borderLeftWidth = keepBorder;
+          r0.style.paddingLeft = keepPad0;
+        }
+        var res = { ok: rows.length >= 2 && marked === rows.length && railed === rows.length
+                        && clear === rows.length,
+                    detail: { rows: rows.length, marked: marked, railed: railed,
+                              clear: clear, minGap: minGap, antiGap: antiGap, unpinned: false } };
+        res.ok = res.ok && antiGap !== null && antiGap < 1.5;
         /* 收尾：钉住会写进会话记忆，留给后续检查会让它们带着展开态起跑。 */
         var again = pinOf(userOf(groups()[0]));
         if (again !== null) again.click();

@@ -325,6 +325,7 @@ python "%USERPROFILE%\.dsh\tools\verify-page.py" --root . --page verify/harness.
 - 折叠行是自绘的一行，行内链接需先展开再点。
 - 时间取自提问节点的事件时间；极少数节点没有 `time` 时不显示时间，只显示摘要。
 - 已发布到 npm（`dsh-session-accordion@3.2.1`）；需要改代码时再按上面的本地 link 方式安装。
+- 钉住行的竖线用 `border-left:2px solid` 并强制 `box-sizing:border-box`：内容区让出 2px。宿主行若原本是 content-box 且宽度写死，钉住时长文本可能多折一行；宿主行自带的左边框也会被覆盖。
 
 ### 同类项目
 
@@ -566,6 +567,7 @@ It prints `id / expanded / stamp / summary / items` per turn. After an upstream 
 - The folded row is self-drawn, so links inside a question need one click to expand first.
 - Timestamps come from the question node's event time; the rare node without `time` shows a summary only.
 - Published on npm (`dsh-session-accordion@3.2.1`); use the local link above only when you need to modify the code.
+- The pinned rail is a `border-left: 2px solid` with forced `box-sizing: border-box`, so the content box gives up 2px. On a host row that is content-box with a fixed width, long text may wrap one line earlier while pinned, and a host-provided left border is overridden.
 
 ### Similar projects
 

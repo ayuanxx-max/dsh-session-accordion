@@ -337,7 +337,10 @@ window.__ModuleLoader__.load({
       /* 钉住行：红 + 斜；这条排在 :hover 规则之后，钉住时悬停也保持斜置红图钉 */
       '[data-ac-line="1"][data-ac-pinned="1"]{background-image:' + PIN_TILT_RED + ',' + CHEVRON + '!important}',
 
-      '[data-ac-pinned="1"]{box-shadow:inset 2px 0 0 0 var(--dsw-alias-brand-primary,#2f6bff)!important}',
+      /* 钉住行竖线用 border-left：参与布局，行内文字自动让出 2px，不会压在首字上；
+         box-shadow 不参与布局——inset 会把 2px 条压在内容区左侧（压字），外阴影又依赖祖先不裁剪。 */
+      '[data-ac-pinned="1"]{border-left:2px solid var(--dsw-alias-brand-primary,#2f6bff)!important;',
+      'box-sizing:border-box!important}',
       '[data-ac-pinable="1"]:not([data-ac-line="1"]) [class*="_bubble"]{background-image:' + PIN_GREY + '!important;',
       'background-repeat:no-repeat!important;background-position:left 4px center!important;',
       'background-size:14px 14px!important;padding-left:24px!important}',

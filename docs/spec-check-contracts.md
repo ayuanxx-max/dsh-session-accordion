@@ -116,22 +116,24 @@
 
 ### 20. stopClearsChrome
 - setup：`seed(3)`；wait **300**；`__acConfig({search:true,pin:true})`；wait **260**；`__acStop()`；`dispatchEvent(resize)`；wait **320**；读状态；`__acStart()`；wait **300**。
-- pass（停后）：`pinCount()===0` 且 `['--ac-find-right','--ac-find-bottom','--ac-find-size','--ac-q-right','--ac-q-bottom']` 在 `documentElement.style` 上**全部为空** 且 `#dsh-ac-find===null`；重启后 `#dsh-ac-find` 回来且 `--ac-find-right` 非空。
+- pass（停后）：`pinCount()===0` 且 `['--ac-find-left','--ac-find-top','--ac-find-size','--ac-q-left','--ac-q-top']` 在 `documentElement.style` 上**全部为空**、`#dsh-ac-find===null`；重启后 `#dsh-ac-find` 回来，且**仍然没有任何 `--ac-find-*` 变量**（位置来自 CSS 锚定，不再写行内变量）。
 
 ### 21. findOnComposer
-- setup：`seed(6)`；wait **420**；需 `#dsh-ac-find` 与 `#mock-send`。resize；wait **280**；click 入口；wait **280**；点 `.dsh-ac-close`；wait **200**。
-- pass：`sameSize && rightAligned && above && !movedOnResize && searchVisible && searchLeftOfBtn && searchSameRow`
-  - `sameSize`：`|find.height - send.height| <= 1`
-  - `rightAligned`：`|find.right - send.right| <= 1`
-  - `above`：`0 <= send.top - find.bottom <= 16`
-  - `movedOnResize`：resize 后 `|Δtop| > 2 || |Δleft| > 2`（须为 false）
+- setup：`seed(6)`；wait **420**；需 `#dsh-ac-find` 与 `#composer[data-composer-card]`（CSS 锚点）。滚 `#scroll` +240；wait **240**；把卡片高度 60→120px；wait **260**；click 入口；wait **260**；点 `.dsh-ac-close`；wait **200**。
+- pass：`sizeOk && aboveCard && rightAligned && noInlineGeom && !movedOnScroll && heldOnGrow && searchVisible && searchLeftOfBtn && searchSameRow`
+  - `sizeOk`：`|find.height - 32| <= 1`
+  - `aboveCard`：`|card.top - find.bottom - 6| <= 1.5`（卡片顶边即输入框上沿）
+  - `rightAligned`：`|card.right - find.right - 10| <= 1.5`
+  - `noInlineGeom`：按钮 `style` 里没有 `left:` / `top:`
+  - `movedOnScroll`：滚动后 `|Δtop| > 1 || |Δleft| > 1`（须为 false）
+  - `heldOnGrow`：卡片长到 120px 后 `|card.top - find.bottom - 6| <= 1.5`
   - `searchVisible`：`#dsh-ac-search` 存在且 **inline** `style.display === 'flex'`
-  - `searchLeftOfBtn`：`q.right <= find.left+1 && find.left - q.right <= 40`
-  - `searchSameRow`：`|Δ(中心 y)| <= 3`
+  - `searchLeftOfBtn`：`q.right <= find.left+1`
+  - `searchSameRow`：`|Δ(中心 y)| <= 2`
 
 ### 22. findOnlyOnSession
 - setup：`seed(3)`；wait **420**；`seed(0)`；wait **340**；`seed(2)`；wait **380**。
-- pass：`onSession && varsOn && gone && vars==='' && back`（空会话时入口消失且 `--ac-find-right` 清空）。
+- pass：`onSession && varsOn && gone && vars==='' && back`（`varsOn` 表示活跃时 `--ac-find-left` 仍为空；空会话时入口消失，变量始终不存在）。
 
 ### 23. configApi
 - setup：同步调用 `__acConfig({guard:false})`、`__acConfig({guard:true})`。
@@ -259,8 +261,8 @@
 - pass：`pinnedCount >= 1 && offenders.length === 0`。
 
 ### 50. findNoDrift
-- setup：`seed(24,3)`；wait **420**；`geom()` = `['--ac-find-right','--ac-find-bottom','--ac-find-size'].map(root.style.getPropertyValue).join('|')`；`steps=[0,0.25,0.5,0.75,1]`，`scrollTop = round(scrollHeight*step)`，每步 wait **140**。
-- pass：`before !== '' && before === after`（三个 CSS 变量字符串在整段滚动中**逐字符相等**）。
+- setup：`seed(24,3)`；wait **420**；`geom()` = 按钮 `getBoundingClientRect()` 取整 `left|top|width` 再拼 `style` 属性；`steps=[0,0.25,0.5,0.75,1]`，`scrollTop = round(scrollHeight*step)`，每步 wait **140**。
+- pass：`before !== '' && before === after`（矩形与行内样式串在整段滚动中**逐字符相等**，说明没有任何逐帧重定位写回）。
 
 ### 51. pinOnePerTurn
 - setup：`seed(8,2)`；wait **520**；在末轮用户行内插入嵌套 `div[data-chat-turn="nested-proc"] > .msg > ._bubble_h`；wait **520**。
@@ -345,9 +347,9 @@
 | 目标 | 期望 |
 | --- | --- |
 | `documentElement[data-ac-theme]` | `__acConfig({theme:'light'})` 后为 `'light'` |
-| `--ac-find-right` / `--ac-find-bottom` / `--ac-find-size` / `--ac-q-right` / `--ac-q-bottom` | 写在 `documentElement.style`；`__acStop()` 后必须全为空；活跃时 `--ac-find-right` 非空；滚动全过程三连字符串不变 |
+| `--ac-find-*` / `--ac-q-*` | **不再写入**：位置由 `p2-style.js` 的 `anchor-name` / `position-anchor` / `anchor()` 声明；`documentElement.style` 上任何时刻都必须为空，`__acStop()` 后同样为空 |
 | `#dsh-auto-collapse-style` | 插件样式表；页面启动等它 ≤1000ms；`__acStop()` 后必须为 `null` |
-| `#dsh-ac-find` | 搜索入口，只在有轮次时存在；与 `#mock-send` 同尺寸（±1）右对齐（±1）、贴其上方 `0..16px` |
+| `#dsh-ac-find` | 搜索入口，只在有轮次时存在；`position:fixed` 且命中锚定规则，`|card.top - btn.bottom - 6| <= 1.5px`、`|card.right - btn.right - 10| <= 1.5px`，行内样式不含 `left`/`top` |
 | `#dsh-ac-search` | 搜索框；打开时 inline `style.display==='flex'`，位于入口左侧 ≤40px、同一行 ±3；内含 `.dsh-ac-q`（输入）、`.dsh-ac-count`（文本 `1/1`）、`.dsh-ac-close` |
 | `#dsh-ac-preview` | 悬停预览；`display:'block'` 显示、`'none'` 或不存在为隐藏；文本非空 |
 | `#dsh-ac-live` | 必须存在且 `textContent` 非空（Escape 之后）；**未检查项 `role="status"`** |
@@ -406,7 +408,7 @@ return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: write
 | `pinFreshStable`| rAF 帧号 + 相邻帧 `(dx,dy)` 抖动 | 新轮到达为第 1 帧，共 48 帧 | `seenAt <= 3` 帧、`maxDelta <= 1.5`、`visible`（纵向在行内 ±2） |
 | `scrollStability`| `[data-ac-line="1"]` 数、`[data-ac-day]` 数、`flow.scrollHeight` | 8 次 `wheel(140)` + `scrollTop -= 45`，以及收尾 `pollPreview(3000)`（150ms 步进，仅折叠行节点身份变化时重发 hover） | 三项**必须逐次完全相等**（容差 0）；`bad` 必须空 |
 | `pinOnePerTurn`| `.dsh-ac-pin` 的 `data-ac-for` 分组 | 8 轮 + 1 个嵌套行 | 重复 0、嵌套 0、孤儿 0 |
-| `findNoDrift`| `--ac-find-{right,bottom,size}` 拼接字符串 | 5 个滚动位置（0/25/50/75/100%），间隔 140ms | 首尾字符串**完全相等**且非空 |
+| `findNoDrift`| 按钮 `getBoundingClientRect()` 取整 `left|top|width` + `style` 属性 | 5 个滚动位置（0/25/50/75/100%），间隔 140ms | 首尾字符串**完全相等**且非空（无逐帧重定位写回） |
 | `pinUnderComposer`| `elementFromPoint` 命中测试次数 | 末 3 轮钉住，11 个滚动位置，间隔 90ms | 图钉中心被输入框覆盖时，顶层元素不得是该图钉 → `offenders.length === 0` |
 | `motionHold`| 动画窗口内的 DOM 写入（间接） | `overflowAnchor='none'` 期间 | 末轮 400ms 内**不得**被折叠，窗口结束后 700ms 内必须折叠 |
 
@@ -430,7 +432,7 @@ return { ok: writes.length === 0, detail: { writes: writes.slice(0, 6), n: write
 ## 附录 B · v4 实现变化（契约本身未改）
 
 - 🔍 入口在「无轮次（首页 / 空会话）」时被**移除**而不是隐藏：`find-only-on-session` 检查项
-  `document.getElementById('dsh-ac-find') === null` 且 `--ac-find-right` 为空串。
+  `document.getElementById('dsh-ac-find') === null`，且全程 `documentElement.style` 上没有 `--ac-find-*` / `--ac-q-*`。
 - 空闲扫描 1 000 ms；仍走签名快速返回，`idle-skip` 改为先清跨场景持久化、等状态静止（连续两次采样 passes 不变且折叠到位），再从静止点起测 3 200 ms：`delta` 必须为 0、folded/turns 不变，且静止点须满足 `f0 === t0-1 && t0 >= 2`。
 - 滚动静默窗口内不改判展开目标（`scroll-jank` / `scroll-up-keeps-expansion` 依赖此条）；
   该窗口只由 `scroll` / `wheel` 事件续期，最多 160 ms。

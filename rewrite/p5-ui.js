@@ -260,49 +260,7 @@
       return true;
     }
 
-    /* ---- 🔍 入口：与发送箭头同尺寸，钉在会话区左上角（position:fixed，滚动不动） ---- */
-    function clearFindGeom() {
-      S.findGeom = '';
-      try {
-        const st = document.documentElement.style;
-        st.removeProperty('--ac-find-left');
-        st.removeProperty('--ac-find-top');
-        st.removeProperty('--ac-find-size');
-        st.removeProperty('--ac-q-left');
-        st.removeProperty('--ac-q-right');
-        st.removeProperty('--ac-q-top');
-      } catch (err) { /* 没有就没有 */ }
-    }
-
-    function isOwnChrome(el) {
-      if (el === null || el.nodeType !== 1) return false;
-      const id = el.id || '';
-      if (id === 'dsh-ac-find' || id === 'dsh-ac-search' || id === 'dsh-ac-preview' || id === 'dsh-ac-live') return true;
-      return el.className === 'dsh-ac-close' || el.className === 'dsh-ac-q';
-    }
-
-    function findSendButton() {
-      const now = Date.now();
-      if (S.sendCache !== null && now - S.sendCache.at < 1000 && document.contains(S.sendCache.el)) return S.sendCache.el;
-      let best = null;
-      let bestScore = -Infinity;
-      let list = [];
-      try { list = document.querySelectorAll('button,[role="button"]'); } catch (err) { list = []; }
-      const vh = window.innerHeight || 0;
-      const vw = window.innerWidth || 0;
-      for (let i = 0; i < list.length; i += 1) {
-        const el = list[i];
-        if (isOwnChrome(el)) continue;
-        let r = null;
-        try { r = el.getBoundingClientRect(); } catch (err) { r = null; }
-        if (r === null || r.width < 20 || r.width > 56 || r.height < 20 || r.height > 56) continue;
-        if (r.bottom < vh - 220 || r.top > vh) continue;
-        const score = r.bottom * 2 + r.right - Math.abs(r.width - r.height) * 4;
-        if (score > bestScore) { bestScore = score; best = el; }
-      }
-      S.sendCache = { el: best, at: now };
-      return best;
-    }
+    /* ---- 🔍 入口：位置由 CSS 锚定声明（p2-style），这里只负责挂载/卸载 ---- */
 
     /** 只有工作区会话才要搜索：这里只认「没有工作区」的正面证据，证据不足时保留按钮，
         避免误伤正常会话（fail-open）。无工作区时输入框被禁用、文件表面打 no-workspace 标记。 */
@@ -348,50 +306,14 @@
         if (S.searchOpen === true) closeSearch(true);
         const old = document.getElementById('dsh-ac-find');
         if (old !== null && old.parentNode !== null) old.parentNode.removeChild(old);
-        S.sendCache = null;
-        clearFindGeom();
         return;
       }
+      /* 只挂载，不定位：入口与搜索框的坐标由 p2-style 里的 anchor-name / anchor()
+         声明，浏览器在缩放、输入框长高时自行重排。这里不读 rect、不写行内坐标、
+         不清任何 --ac-find-* 变量，也不依赖任何定时器或逐帧回调。 */
       const btn = ensureFind();
-      const send = findSendButton();
-      if (send === null) { btn.style.display = 'none'; return; }
-      let r = null;
-      try { r = send.getBoundingClientRect(); } catch (err) { r = null; }
-      if (r === null) { btn.style.display = 'none'; return; }
-      const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      /* 位置：右对齐发送按钮，并与它关于输入卡片中线上下对称
-         （发送键距卡片底边多少，搜索键就距卡片顶边多少），position:fixed 固定住。
-         找不到 [data-composer-card] 时退回「贴其正上方 6px」；上方放不下则翻到下方。 */
-      const left = Math.round(r.right - size);
-      let top = Math.round(r.top - size - 6);
-      let card = null;
-      try { card = send.closest ? send.closest('[data-composer-card]') : null; } catch (err) { card = null; }
-      if (card !== null) {
-        let cb = null;
-        try { cb = card.getBoundingClientRect(); } catch (err) { cb = null; }
-        if (cb !== null && cb.height > r.height) {
-          const bottomGap = Math.max(0, cb.bottom - r.bottom);
-          top = Math.round(cb.top + bottomGap);
-          if (top < Math.round(cb.top) + 2) top = Math.round(cb.top) + 2;
-        }
-      }
-      if (top < 6) top = Math.round(r.bottom + 6);
-      const geom = size + ':' + left + ':' + top;
       btn.setAttribute('aria-pressed', S.searchOpen === true ? 'true' : 'false');
-      if (geom === S.findGeom) { if (btn.style.display !== 'flex') btn.style.display = 'flex'; return; }
-      S.findGeom = geom;
-      S.findBase = geom;
-      S.findRight = left;
-      try {
-        const st = document.documentElement.style;
-        st.setProperty('--ac-find-left', left + 'px');
-        st.setProperty('--ac-find-top', top + 'px');
-        st.setProperty('--ac-find-size', size + 'px');
-        /* 搜索框整个落在按钮左侧：右边缘比按钮左边缘再让 8px */
-        st.setProperty('--ac-q-right', Math.round((window.innerWidth || 0) - (left - 8)) + 'px');
-        st.setProperty('--ac-q-top', top + 'px');
-      } catch (err) { /* 只影响外观 */ }
-      btn.style.display = 'flex';
+      if (btn.style.display !== 'flex') btn.style.display = 'flex';
     }
 
     /* ---- 悬停预览 ------------------------------------------------------ */

@@ -166,14 +166,12 @@
 
     function onResize() {
       if (!S.started || S.disposed) return;
-      S.sendCache = null;
       placeFind();
       schedule(0);
     }
 
     function onRouteChange() {
       if (!S.started || S.disposed) return;
-      S.sendCache = null;
       S.lastIdleSig = '';
       schedule(0);
     }
@@ -274,10 +272,6 @@
           const fs = getComputedStyle(find);
           out.find = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), pos: fs.position };
         }
-        const de = document.documentElement.style;
-        ['--ac-find-left', '--ac-find-top', '--ac-q-left', '--ac-q-top'].forEach(function (n) {
-          out.vars[n] = de.getPropertyValue(n);
-        });
         console.error('[ac-diag] ' + JSON.stringify(out));
       } catch (err) {
         try { console.error('[ac-diag] fail ' + (err && err.message)); } catch (e2) { /* 忽略 */ }
@@ -333,10 +327,8 @@
         if (junk[i].parentNode !== null) junk[i].parentNode.removeChild(junk[i]);
       }
       try { document.documentElement.removeAttribute(ATTR.theme); } catch (err) { /* 没有就算了 */ }
-      clearFindGeom();
       dropStyle();
       S.previewEl = null;
-      S.findGeom = '';
     }
 
     function resetState() {
@@ -370,9 +362,6 @@
       S.lastForkSig = '';
       S.lastSyncAt = 0;
       S.hiddenSince = 0;
-      S.sendCache = null;
-      S.findBase = '';
-      S.findRight = 0;
       S.text = new WeakMap();
       S.stamp = new WeakMap();
       S.row = new WeakMap();

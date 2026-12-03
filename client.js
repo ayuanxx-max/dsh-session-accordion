@@ -155,11 +155,6 @@ window.__ModuleLoader__.load({
       lastPinSync: 0,
       lastIdleSig: '',
       freshSeq: 0,
-      /* 🔍 入口几何 */
-      sendCache: null,
-      findGeom: '',
-      findBase: '',
-      findRight: 0,
       /* 缓存 */
       text: new WeakMap(),
       stamp: new WeakMap(),
@@ -386,20 +381,24 @@ window.__ModuleLoader__.load({
       'font:11px/1.6 system-ui,sans-serif;color:var(--dsw-alias-brand-primary,#2f6bff);',
       'background:rgba(47,107,255,.10);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
 
-      /* 🔍 入口：与发送箭头同尺寸、右对齐、贴其上方 */
+      /* 🔍 入口：钉在输入卡片上方一行（右缘内缩 10px）。位置完全由 CSS 锚定
+         （anchor-name / position-anchor / anchor()）声明，不测量、不写行内坐标、
+         不加定时器；不支持锚定定位的引擎退回固定常量，同样不做实时调整。 */
+      '[data-composer-card]{anchor-name:--dsh-ac-composer}',
       '#dsh-ac-find{position:fixed;z-index:2147482000;display:flex;align-items:center;justify-content:center;',
       'border:0;border-radius:999px;cursor:pointer;padding:0;margin:0;',
       'width:var(--ac-find-size,32px);height:var(--ac-find-size,32px);',
-      'left:var(--ac-find-left,16px);top:var(--ac-find-top,16px);',
+      'right:12px;bottom:96px;left:auto;top:auto;',
       'background:#f4f4f5;background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
       'color:var(--dsw-alias-label-secondary,#666);box-shadow:0 2px 10px rgba(0,0,0,.12);',
       'opacity:.55;transition:opacity .12s ease}',
       '#dsh-ac-find:hover,#dsh-ac-find[aria-pressed="true"]{opacity:1}',
       '#dsh-ac-find::before{content:"\\1F50D";font-size:calc(var(--ac-find-size,32px) * .5);line-height:1}',
 
-      /* 搜索框：开在入口左侧，同一行 */
+      /* 搜索框：与入口同一行，整个落在入口左侧 */
       '#dsh-ac-search{position:fixed;z-index:2147482001;display:none;align-items:center;gap:6px;',
-      'right:var(--ac-q-right,60px);left:auto;top:var(--ac-q-top,16px);height:var(--ac-find-size,32px);',
+      'right:56px;bottom:96px;left:auto;top:auto;height:var(--ac-find-size,32px);',
+      'box-sizing:border-box;',
       'padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-elevated,#fff);',
       'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.14);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
       '#dsh-ac-search .dsh-ac-q{border:0;outline:none;background:transparent;color:inherit;',
@@ -408,6 +407,12 @@ window.__ModuleLoader__.load({
       '#dsh-ac-search .dsh-ac-close{border:0;background:transparent;color:inherit;cursor:pointer;',
       'opacity:.6;font-size:15px;line-height:1;padding:2px 4px}',
       '#dsh-ac-search .dsh-ac-close:hover{opacity:1}',
+      /* 锚定定位：入口与搜索框都挂在输入卡片的右/上边缘，窗口缩放、卡片长高都由
+         浏览器重排，不回到 JS。 */
+      '@supports (anchor-name:--ac-anchor-probe){',
+      '#dsh-ac-find{position-anchor:--dsh-ac-composer;right:calc(anchor(right) + 10px);bottom:calc(anchor(top) + 6px)}',
+      '#dsh-ac-search{position-anchor:--dsh-ac-composer;right:calc(anchor(right) + 50px);bottom:calc(anchor(top) + 6px)}',
+      '}',
       '[data-ac-filtered="1"]{display:none!important}',
       '[data-ac-hit="1"]{box-shadow:inset 0 0 0 1px rgba(255,196,0,.55)!important}',
 
@@ -1665,49 +1670,7 @@ window.__ModuleLoader__.load({
       return true;
     }
 
-    /* ---- 🔍 入口：与发送箭头同尺寸，钉在会话区左上角（position:fixed，滚动不动） ---- */
-    function clearFindGeom() {
-      S.findGeom = '';
-      try {
-        const st = document.documentElement.style;
-        st.removeProperty('--ac-find-left');
-        st.removeProperty('--ac-find-top');
-        st.removeProperty('--ac-find-size');
-        st.removeProperty('--ac-q-left');
-        st.removeProperty('--ac-q-right');
-        st.removeProperty('--ac-q-top');
-      } catch (err) { /* 没有就没有 */ }
-    }
-
-    function isOwnChrome(el) {
-      if (el === null || el.nodeType !== 1) return false;
-      const id = el.id || '';
-      if (id === 'dsh-ac-find' || id === 'dsh-ac-search' || id === 'dsh-ac-preview' || id === 'dsh-ac-live') return true;
-      return el.className === 'dsh-ac-close' || el.className === 'dsh-ac-q';
-    }
-
-    function findSendButton() {
-      const now = Date.now();
-      if (S.sendCache !== null && now - S.sendCache.at < 1000 && document.contains(S.sendCache.el)) return S.sendCache.el;
-      let best = null;
-      let bestScore = -Infinity;
-      let list = [];
-      try { list = document.querySelectorAll('button,[role="button"]'); } catch (err) { list = []; }
-      const vh = window.innerHeight || 0;
-      const vw = window.innerWidth || 0;
-      for (let i = 0; i < list.length; i += 1) {
-        const el = list[i];
-        if (isOwnChrome(el)) continue;
-        let r = null;
-        try { r = el.getBoundingClientRect(); } catch (err) { r = null; }
-        if (r === null || r.width < 20 || r.width > 56 || r.height < 20 || r.height > 56) continue;
-        if (r.bottom < vh - 220 || r.top > vh) continue;
-        const score = r.bottom * 2 + r.right - Math.abs(r.width - r.height) * 4;
-        if (score > bestScore) { bestScore = score; best = el; }
-      }
-      S.sendCache = { el: best, at: now };
-      return best;
-    }
+    /* ---- 🔍 入口：位置由 CSS 锚定声明（p2-style），这里只负责挂载/卸载 ---- */
 
     /** 只有工作区会话才要搜索：这里只认「没有工作区」的正面证据，证据不足时保留按钮，
         避免误伤正常会话（fail-open）。无工作区时输入框被禁用、文件表面打 no-workspace 标记。 */
@@ -1753,50 +1716,14 @@ window.__ModuleLoader__.load({
         if (S.searchOpen === true) closeSearch(true);
         const old = document.getElementById('dsh-ac-find');
         if (old !== null && old.parentNode !== null) old.parentNode.removeChild(old);
-        S.sendCache = null;
-        clearFindGeom();
         return;
       }
+      /* 只挂载，不定位：入口与搜索框的坐标由 p2-style 里的 anchor-name / anchor()
+         声明，浏览器在缩放、输入框长高时自行重排。这里不读 rect、不写行内坐标、
+         不清任何 --ac-find-* 变量，也不依赖任何定时器或逐帧回调。 */
       const btn = ensureFind();
-      const send = findSendButton();
-      if (send === null) { btn.style.display = 'none'; return; }
-      let r = null;
-      try { r = send.getBoundingClientRect(); } catch (err) { r = null; }
-      if (r === null) { btn.style.display = 'none'; return; }
-      const size = Math.round(Math.min(40, Math.max(22, r.height)));
-      /* 位置：右对齐发送按钮，并与它关于输入卡片中线上下对称
-         （发送键距卡片底边多少，搜索键就距卡片顶边多少），position:fixed 固定住。
-         找不到 [data-composer-card] 时退回「贴其正上方 6px」；上方放不下则翻到下方。 */
-      const left = Math.round(r.right - size);
-      let top = Math.round(r.top - size - 6);
-      let card = null;
-      try { card = send.closest ? send.closest('[data-composer-card]') : null; } catch (err) { card = null; }
-      if (card !== null) {
-        let cb = null;
-        try { cb = card.getBoundingClientRect(); } catch (err) { cb = null; }
-        if (cb !== null && cb.height > r.height) {
-          const bottomGap = Math.max(0, cb.bottom - r.bottom);
-          top = Math.round(cb.top + bottomGap);
-          if (top < Math.round(cb.top) + 2) top = Math.round(cb.top) + 2;
-        }
-      }
-      if (top < 6) top = Math.round(r.bottom + 6);
-      const geom = size + ':' + left + ':' + top;
       btn.setAttribute('aria-pressed', S.searchOpen === true ? 'true' : 'false');
-      if (geom === S.findGeom) { if (btn.style.display !== 'flex') btn.style.display = 'flex'; return; }
-      S.findGeom = geom;
-      S.findBase = geom;
-      S.findRight = left;
-      try {
-        const st = document.documentElement.style;
-        st.setProperty('--ac-find-left', left + 'px');
-        st.setProperty('--ac-find-top', top + 'px');
-        st.setProperty('--ac-find-size', size + 'px');
-        /* 搜索框整个落在按钮左侧：右边缘比按钮左边缘再让 8px */
-        st.setProperty('--ac-q-right', Math.round((window.innerWidth || 0) - (left - 8)) + 'px');
-        st.setProperty('--ac-q-top', top + 'px');
-      } catch (err) { /* 只影响外观 */ }
-      btn.style.display = 'flex';
+      if (btn.style.display !== 'flex') btn.style.display = 'flex';
     }
 
     /* ---- 悬停预览 ------------------------------------------------------ */
@@ -2320,14 +2247,12 @@ window.__ModuleLoader__.load({
 
     function onResize() {
       if (!S.started || S.disposed) return;
-      S.sendCache = null;
       placeFind();
       schedule(0);
     }
 
     function onRouteChange() {
       if (!S.started || S.disposed) return;
-      S.sendCache = null;
       S.lastIdleSig = '';
       schedule(0);
     }
@@ -2428,10 +2353,6 @@ window.__ModuleLoader__.load({
           const fs = getComputedStyle(find);
           out.find = { l: Math.round(r.left), t: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), pos: fs.position };
         }
-        const de = document.documentElement.style;
-        ['--ac-find-left', '--ac-find-top', '--ac-q-left', '--ac-q-top'].forEach(function (n) {
-          out.vars[n] = de.getPropertyValue(n);
-        });
         console.error('[ac-diag] ' + JSON.stringify(out));
       } catch (err) {
         try { console.error('[ac-diag] fail ' + (err && err.message)); } catch (e2) { /* 忽略 */ }
@@ -2487,10 +2408,8 @@ window.__ModuleLoader__.load({
         if (junk[i].parentNode !== null) junk[i].parentNode.removeChild(junk[i]);
       }
       try { document.documentElement.removeAttribute(ATTR.theme); } catch (err) { /* 没有就算了 */ }
-      clearFindGeom();
       dropStyle();
       S.previewEl = null;
-      S.findGeom = '';
     }
 
     function resetState() {
@@ -2524,9 +2443,6 @@ window.__ModuleLoader__.load({
       S.lastForkSig = '';
       S.lastSyncAt = 0;
       S.hiddenSince = 0;
-      S.sendCache = null;
-      S.findBase = '';
-      S.findRight = 0;
       S.text = new WeakMap();
       S.stamp = new WeakMap();
       S.row = new WeakMap();

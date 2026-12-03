@@ -155,11 +155,6 @@ window.__ModuleLoader__.load({
       lastPinSync: 0,
       lastIdleSig: '',
       freshSeq: 0,
-      /* 🔍 入口几何 */
-      sendCache: null,
-      findGeom: '',
-      findBase: '',
-      findRight: 0,
       /* 缓存 */
       text: new WeakMap(),
       stamp: new WeakMap(),

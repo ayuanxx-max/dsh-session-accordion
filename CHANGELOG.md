@@ -1,3 +1,25 @@
+## 未发布（2026-12-03）
+
+**搜索入口改为纯 CSS 锚定：钉死在输入卡片正上方一行，移除运行时测量与重定位代码**
+
+- 入口 `#dsh-ac-find` 与搜索框 `#dsh-ac-search` 不再由 `placeFind()` 读 `getBoundingClientRect()` 写行内坐标：
+  位置在 `rewrite/p2-style.js` 里用 `[data-composer-card]{anchor-name:--dsh-ac-composer}` 加
+  `position-anchor` / `anchor(right)` / `anchor(top)` 一次性声明，右缘内缩 10px、底缘距卡片顶边 6px；
+  窗口缩放、输入框长高、会话滚动全部由浏览器重排，插件侧不再有 `resize`/`orientationchange` 触发的重定位。
+- 删除 `findSendButton()`（全文档扫 `<button>` 的启发式）、`clearFindGeom()`、`--ac-find-*` / `--ac-q-*`
+  五个行内变量及 `S.sendCache / S.findGeom / S.findBase / S.findRight` 状态；`placeFind()` 只剩挂载/卸载。
+  不新增 `setInterval`、`requestAnimationFrame`、`MutationObserver` 或任何守护进程。
+- 不支持锚定定位的引擎回落 `right:12px; bottom:96px` 的固定常量（同样不做运行时调整）；搜索框加
+  `box-sizing:border-box`，与入口同高 32px、同一行、位于入口左侧。
+- 检查项更新：`findOnComposer` 改为断言 `aboveCard`（卡片顶边 - 按钮底边 = 6±1.5px）、`rightAligned`
+  （10±1.5px）、`noInlineGeom`（行内样式无 left/top）、`heldOnGrow`（卡片 60→120px 后间距不变）、
+  `movedOnScroll === false` 与搜索框 `searchLeftOfBtn` / `searchSameRow`；`findNoDrift` 改比按钮矩形与
+  行内样式串，`findOnlyOnSession` / `stopClearsChrome` 改为断言「始终没有 `--ac-find-*` 变量」。
+- 证据：`verify/scenarios/find-entry.json` 3/3（`reports/find-static-4/report.json`）；
+  全量 `tools/verify-suite.py` 20 场景 / 98 检查全绿（`reports/suite-find-static/report.json`）。
+  未在 Ubuntu 真机与 RTL/vertical writing mode 下复验；`anchor()` 需要 Chromium ≥ 125，回落分支未在
+  真实旧引擎上实测。
+
 ## 3.2.3 (2026-12-01)
 
 **跨平台加固：钉住竖线在特异性不高于 (0,3,0) 的宿主主题下不再被覆盖（Linux 反馈：竖线不移位、颜色仍是宿主白边）**

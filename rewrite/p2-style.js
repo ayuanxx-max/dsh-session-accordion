@@ -103,20 +103,24 @@
       'font:11px/1.6 system-ui,sans-serif;color:var(--dsw-alias-brand-primary,#2f6bff);',
       'background:rgba(47,107,255,.10);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
 
-      /* 🔍 入口：与发送箭头同尺寸、右对齐、贴其上方 */
+      /* 🔍 入口：钉在输入卡片上方一行（右缘内缩 10px）。位置完全由 CSS 锚定
+         （anchor-name / position-anchor / anchor()）声明，不测量、不写行内坐标、
+         不加定时器；不支持锚定定位的引擎退回固定常量，同样不做实时调整。 */
+      '[data-composer-card]{anchor-name:--dsh-ac-composer}',
       '#dsh-ac-find{position:fixed;z-index:2147482000;display:flex;align-items:center;justify-content:center;',
       'border:0;border-radius:999px;cursor:pointer;padding:0;margin:0;',
       'width:var(--ac-find-size,32px);height:var(--ac-find-size,32px);',
-      'left:var(--ac-find-left,16px);top:var(--ac-find-top,16px);',
+      'right:12px;bottom:96px;left:auto;top:auto;',
       'background:#f4f4f5;background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
       'color:var(--dsw-alias-label-secondary,#666);box-shadow:0 2px 10px rgba(0,0,0,.12);',
       'opacity:.55;transition:opacity .12s ease}',
       '#dsh-ac-find:hover,#dsh-ac-find[aria-pressed="true"]{opacity:1}',
       '#dsh-ac-find::before{content:"\\1F50D";font-size:calc(var(--ac-find-size,32px) * .5);line-height:1}',
 
-      /* 搜索框：开在入口左侧，同一行 */
+      /* 搜索框：与入口同一行，整个落在入口左侧 */
       '#dsh-ac-search{position:fixed;z-index:2147482001;display:none;align-items:center;gap:6px;',
-      'right:var(--ac-q-right,60px);left:auto;top:var(--ac-q-top,16px);height:var(--ac-find-size,32px);',
+      'right:56px;bottom:96px;left:auto;top:auto;height:var(--ac-find-size,32px);',
+      'box-sizing:border-box;',
       'padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-elevated,#fff);',
       'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.14);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
       '#dsh-ac-search .dsh-ac-q{border:0;outline:none;background:transparent;color:inherit;',
@@ -125,6 +129,12 @@
       '#dsh-ac-search .dsh-ac-close{border:0;background:transparent;color:inherit;cursor:pointer;',
       'opacity:.6;font-size:15px;line-height:1;padding:2px 4px}',
       '#dsh-ac-search .dsh-ac-close:hover{opacity:1}',
+      /* 锚定定位：入口与搜索框都挂在输入卡片的右/上边缘，窗口缩放、卡片长高都由
+         浏览器重排，不回到 JS。 */
+      '@supports (anchor-name:--ac-anchor-probe){',
+      '#dsh-ac-find{position-anchor:--dsh-ac-composer;right:calc(anchor(right) + 10px);bottom:calc(anchor(top) + 6px)}',
+      '#dsh-ac-search{position-anchor:--dsh-ac-composer;right:calc(anchor(right) + 50px);bottom:calc(anchor(top) + 6px)}',
+      '}',
       '[data-ac-filtered="1"]{display:none!important}',
       '[data-ac-hit="1"]{box-shadow:inset 0 0 0 1px rgba(255,196,0,.55)!important}',
 

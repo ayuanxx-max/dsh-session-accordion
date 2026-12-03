@@ -168,24 +168,21 @@
 
 ### 12.1 入口按钮 `#dsh-ac-find`
 
-- 节点 `button#dsh-ac-find.dsh-ac-find`，`type="button"`，`textContent='🔍'`，`aria-label = t('searchLabel')`，`aria-pressed = searchOpen ? 'true' : 'false'`，`title = t('search') + ' (Ctrl+Shift+K)'`，追加到 `body`。
-- 存在条件：`CFG.search === true` **且** `sessionHasTurns()`（`findFlow()` 存在、`isConnected`、内部有 `[data-chat-turn]`——首页/新建/设置页不给入口）。不满足时：移除按钮；若搜索开着则 `searchOpen=false; query=''` 且 `#dsh-ac-search` 设 `display:none`；再 `clearFindGeom()`。
-- 点击：`preventDefault()` + `stopPropagation()`，`searchOpen ? closeSearch() : openSearch()`。`ensureFindButton()` 在每次 `apply()` 末尾都调一次。
+- 节点 `button#dsh-ac-find`，`type="button"`，`aria-label = t('search')`、`title = t('search')`，`::before` 画 🔍，追加到 `body`。
+- 存在条件：`CFG.search === true` **且** `sessionHasTurns()` **且** `sessionInWorkspace()`（`[data-files-state="no-workspace"]` 或禁用 textarea 视为无工作区）。不满足时移除按钮；若搜索开着则先 `closeSearch(true)`。
+- 点击：`searchOpen ? closeSearch() : openSearch()`；`aria-pressed` 由 `placeFind()` 每趟同步。
 
-### 12.2 几何 `placeFind()`（一次性测量 → 写 5 个 CSS 变量）
+### 12.2 位置 `placeFind()`（只挂载，不定位）
 
-- 守门：`CFG.search !== true || sessionHasTurns() !== true` → `clearFindGeom()` 返回（`start()` 的延时调用与 `resize` 都走这条路，非会话页不留任何定位变量）。
-- 找箭头 `findSendButton()`：先 `measureSend(sendBtnCache)` 沿用上一趟的箭头；`measureSend` 校验 = 已连接 + `18 <= w <= 64` + `18 <= h <= 64` + `r.top >= innerHeight * 0.6`。全量兜底：遍历所有 `button`（跳过 `#dsh-ac-find`），同样尺寸/位置条件且 `innerWidth - r.right <= 150`；取 `right` 最大者，相同则 `top` 更大者（最靠右下）。
-- 找到箭头：`size = Math.round(Math.min(40, Math.max(22, r.height)))`；`center = r.top - 6 - size / 2`（**贴箭头正上方 6px**）；`right` 初值 `Math.round(vw - r.right)`（右缘对齐）；在箭头所在工具条（`sendBtnCache.parentElement`，否则 `document.body`）里扫 `button` 避让，跳过箭头本身、`#dsh-ac-find`、`.dsh-ac-pin`、任何 `closest(ITEM_SEL)` 或 `closest(FLOW_SEL)` 的按钮（会话流里的按钮会随滚动经过输入框那一格，当邻居会让入口左右漂）；只考虑 `w,h >= 12`、`|br.top + br.height/2 - center| <= size`、且与槽位水平重叠（`br.right > slotLeft + 1 && br.left < slotRight - 1`）的，命中则 `right += Math.round(slotRight - br.left) + 6`；**最多 3 轮**（`shift <= 0` 即停）。
-- 该扫描缓存：`base = round(r.left)+'|'+round(r.top)+'|'+size+'|'+vw+'|'+vh+'|'+bar 里 button 数`；`base` 未变则 `right = lastFindRight`（“箭头几何 / 工具条按钮数”真变才扫）。
-- 写变量（`document.documentElement.style`）：`--ac-find-right: right+'px'`；`--ac-find-bottom: round(vh - center - size/2)+'px'`；`--ac-find-size: size+'px'`；`--ac-q-right: (right + size + 8)+'px'`（搜索框在按钮**左侧**就地展开）；`--ac-q-bottom: round(vh - center - 15)+'px'`。几何串 `[round(r.left), round(r.top), size, right, bottom, qBottom].join('|')` 与 `lastFindGeom` 相同则**一个变量都不写**。
-- 找不到箭头（几何串用哨兵 `'d'` 去重）：`--ac-find-right:26px`、`--ac-find-bottom:150px`、`--ac-find-size:28px`、`--ac-q-right:74px`、`--ac-q-bottom:150px`（与 CSS 的 `var(...,26px)` 默认值一致）。
-- `clearFindGeom()`：移除上述 5 个变量，清 `lastFindGeom`/`lastFindBase`/`lastFindRight`/`sendBtnCache`。
-- 调用时机：`start()` 后 `setTimeout(placeFind, 900)` 与 `2600`；`window resize` → `onResize()`（`placeFind()` + `schedule()`）；每次 `ensureFindButton()`；`__acStop()` 经 `restoreDom()` 全清。
+- `placeFind()` 不再读 `getBoundingClientRect()`、不写行内坐标、不清任何 CSS 变量：满足条件时 `ensureFind()` 并把 `display` 置 `flex`，否则删节点。
+- 位置全部由 `rewrite/p2-style.js` 声明：`[data-composer-card]{anchor-name:--dsh-ac-composer}`，入口 `#dsh-ac-find` 在 `@supports (anchor-name:…)` 内写 `position-anchor:--dsh-ac-composer; right:calc(anchor(right) + 10px); bottom:calc(anchor(top) + 6px)`——右缘距卡片右缘 10px、底缘距卡片顶边 6px，即**输入框正上方一行**。
+- 窗口缩放、输入框长高、会话滚动都由浏览器重排；插件侧没有 `setInterval` / `requestAnimationFrame` / `MutationObserver` / `resize` 驱动的重定位，也没有 `findSendButton()` 一类的箭头探测。
+- 不支持锚定定位的引擎（`@supports` 为假）使用固定常量 `right:12px; bottom:96px`，仍不做运行时调整。
+- 调用时机：`render()` 的 `flow === null` 分支、`paintChrome()`、`onResize()`、`onRouteChange()` 间接调度；`__acStop()` 经 `restoreDom()` 删节点与样式表。
 
 ### 12.3 搜索框 `#dsh-ac-search`
 
-- 节点 `div#dsh-ac-search.dsh-ac-search`：`position:fixed`、`right:var(--ac-q-right,74px)`、`bottom:var(--ac-q-bottom,150px)`、`z-index:2147483001`、默认 `display:none`（打开 `flex`）。内联 HTML 逐字：
+- 节点 `div#dsh-ac-search.dsh-ac-search`：`position:fixed`，`@supports (anchor-name:…)` 内 `position-anchor:--dsh-ac-composer; right:calc(anchor(right) + 50px); bottom:calc(anchor(top) + 6px)`（与入口同一行、整个落在入口左侧 8px），无锚定定位时回落 `right:56px; bottom:96px`；`z-index:2147482001`、`height:32px`、`box-sizing:border-box`、默认 `display:none`（打开 `flex`）。内联 HTML 逐字：
 
 ```html
 <input type="search" class="dsh-ac-q" autocomplete="off" spellcheck="false" /><span class="dsh-ac-count"></span><button type="button" class="dsh-ac-close" aria-label="Close">×</button>
@@ -193,8 +190,8 @@
 
 - `input.dsh-ac-q`：创建时 `aria-label = t('searchLabel')`；每次 `openSearch` 设 `placeholder = t('search')`。`input` 事件 → `query = String(value || '')`、`matchIdx = 0`、`schedule()`。`keydown`：`Enter` → `preventDefault()` + `focusMatch()`；`Escape` → `preventDefault()` + `closeSearch()`；两者 `stopPropagation()`。
 - `span.dsh-ac-count`：`query === ''` → 空串；`matches.length === 0` → `t('noMatch')`；否则 `(Math.min(matchIdx, len-1) + 1) + '/' + len`（此元素每趟由 `applyInner` 用 `document.querySelector('#dsh-ac-search .dsh-ac-count')` 更新）。`button.dsh-ac-close` → `closeSearch()`。
-- `openSearch()`：① `CFG.search !== true` → return；② `searchReturn === null` 时快照 `{expandedId, top: scrollWatchedHost && scrollWatchedHost.isConnected ? scrollWatchedHost.scrollTop : null}`；③ `display='flex'`、`searchOpen=true`、`ensureFindButton()`、设 placeholder；④ `grab()` 在 **0 / 40ms / 160ms** 各抢一次焦点（`focus({preventScroll:true})`，抛错退回 `focus()`，再 `select()`；真机键盘打开后应用会把焦点抢回输入框）；⑤ `schedule()`。
-- `closeSearch()`：① `searchOpen=false`、`query=''`、`ensureFindButton()`；② `display='none'`、清 input 值与计数；③ 取出并清空 `searchReturn`，还原 `expandedId = back.expandedId`；④ `back.top !== null && scrollWatchedHost.isConnected` → `scrollWatchedHost.scrollTop = back.top`（**全插件唯二写 `scrollTop` 处之一**，只发生一次）；⑤ `safeApply(true)`。
+- `openSearch()`：① `CFG.search !== true` → return；② `searchReturn === null` 时快照 `{expandedId, top: scrollWatchedHost && scrollWatchedHost.isConnected ? scrollWatchedHost.scrollTop : null}`；③ `display='flex'`、`searchOpen=true`、`placeFind()`、设 placeholder；④ `grab()` 在 **0 / 40ms / 160ms** 各抢一次焦点（`focus({preventScroll:true})`，抛错退回 `focus()`，再 `select()`；真机键盘打开后应用会把焦点抢回输入框）；⑤ `schedule()`。
+- `closeSearch()`：① `searchOpen=false`、`query=''`、`placeFind()`；② `display='none'`、清 input 值与计数；③ 取出并清空 `searchReturn`，还原 `expandedId = back.expandedId`；④ `back.top !== null && scrollWatchedHost.isConnected` → `scrollWatchedHost.scrollTop = back.top`（**全插件唯二写 `scrollTop` 处之一**，只发生一次）；⑤ `safeApply(true)`。
 - `focusMatch()`：`matches.length === 0` → return；`id = matches[matchIdx % len]`；`matchIdx = (matchIdx + 1) % len`；`expandedId = id`；`safeApply(true)`；`document.querySelector('[data-chat-turn="'+id+'"]').scrollIntoView({block:'center'})`。
 - 过滤属性（每趟在提问行重算，走 `setAttr`）：`query !== '' && !expanded` 时 `data-ac-filtered = matched ? '0' : '1'`（`'1'` → `display:none!important`），命中另加 `data-ac-hit="1"`（`box-shadow: inset 0 0 0 1px rgba(255,196,0,.55)`）且 id 进本趟 `hitNow`，未命中移除 `data-ac-hit`；否则两者都移除（**展开行永远不参与过滤**）。
 - 匹配判据：`body.toLowerCase().indexOf(query.toLowerCase()) !== -1`——只搜**折叠行的摘要串**，不搜正文、不搜已展开行。
@@ -231,7 +228,7 @@
 
 - `idleTick()`（`setInterval` **1500ms**）：`!started || disposed` 或 `findFlow()` 为 null → return；签名 = `rows.length + '|' + 最后一行 data-chat-turn + '|' + expandedId + '|' + query + '|' + pinned.size + '|' + sessionKey(flow) + '|' + (searchOpen?'1':'0') + '|' + (CFG.search?'1':'0') + '|' + (CFG.pin?'1':'0')`；与 `lastIdleSig` 相同 → **直接返回**（不 schedule），不同才 `schedule()`。
 - `schedule()`：`!started || disposed` → return；`pending` 去重；`requestAnimationFrame` 里清 `pending` 并 `apply()`，抛错 `console.warn('[auto-collapse] apply failed', err)`。
-- `apply(force)`：`!started || disposed` → 返回 0；`applyDepth += 1` → `applyInner(force)` → 恒 `ensureFindButton()` → `finally applyDepth -= 1`；返回本轮数。`safeApply(force)` 包 try/catch，失败 warn 并返回 0——**所有事件回调只准用它**。
+- `apply(force)`：`!started || disposed` → 返回 0；`applyDepth += 1` → `applyInner(force)` → 恒 `placeFind()` → `finally applyDepth -= 1`；返回本轮数。`safeApply(force)` 包 try/catch，失败 warn 并返回 0——**所有事件回调只准用它**。
 - `MutationObserver`（`document.documentElement`，`{childList:true, subtree:true}`，**不含 `attributes`/`characterData`**，所以自己的属性写入不会自激）：① `mut += 1`；② `mutationMatters(records)` 为假 → return（判据：任一 record 的 `target` 是 Element、不 `closest(IGNORE_SEL)` = `#dsh-ac-dbg,.dsh-ac-pinlayer,.dsh-ac-preview,#dsh-ac-search`、不带 `data-ac-day`、且 `inChatTree(target)`；`inChatTree` 在 `flowRef` 未连接时返回真，否则 `flowRef === el || flowRef.contains(el) || el.contains(flowRef)`）；③ `applyDepth > 0` → `schedule()`（防“apply → 写 DOM → apply”回环）；④ 距 `lastSyncApply < 12ms` → `schedule()`；⑤ `addsTurnRows(records)` 为假（无新增 `[data-chat-turn]` 本身/祖先/后代）→ `schedule()`（流式 delta 改文本节点走这条路）；⑥ 只有“新增轮次行”才**同步** `apply()`（MutationObserver 回调是微任务，早于本帧绘制 → 新挂载的过程行在这一帧就是折叠态，不出现“先全高后收缩”），失败则 warn + `schedule()`。
 - 行缓存 `textCache` / `rowState` / `lastRest` / `stampCache` 全是 `WeakMap`；`clearRowCaches()` 在 `stop()`/`restoreDom()` 里整体重建（否则“属性已撤、缓存说写过”的行不会重画）。`stats = { passes, rows, skipped, writes }` 经 `__acDebug.stats` 暴露。
 
@@ -249,10 +246,10 @@
 
 ## 18. 启动 / 停止 / DOM 还原
 
-- `start()`：① `started` 为真 → return；② `document.body === null` → 挂 `DOMContentLoaded`（`{once:true}`）后重入 `start()`，**先不改 `started`**（P1#10 修复：注入失败不会留下 `started=true` 的死状态）；③ `started = true; disposed = false`；④ `ensureStyle()`、`applyTheme()`、`ensureFindButton()`；⑤ 装 4 个 document capture 监听；⑥ 建 `MutationObserver` 并 `observe(document.documentElement, {childList:true, subtree:true})`（抛错 → `console.warn('[auto-collapse] observer unavailable', err)`）；⑦ `window.addEventListener('resize', onResize)`、`setTimeout(placeFind, 900)`、`setTimeout(placeFind, 2600)`、`setInterval(idleTick, 1500)`；⑧ `schedule()`（`__acStart` 后不该等 300–1500ms 才看到折叠）；⑨ 装全套 `window.__ac*`；⑩ `console.info('[auto-collapse] ready — window.__acReport() 查看结构诊断')`。
+- `start()`：① `started` 为真 → return；② `document.body === null` → 挂 `DOMContentLoaded`（`{once:true}`）后重入 `start()`，**先不改 `started`**（P1#10 修复：注入失败不会留下 `started=true` 的死状态）；③ `started = true; disposed = false`；④ `ensureStyle()`、`applyTheme()`、`placeFind()`；⑤ 装 4 个 document capture 监听；⑥ 建 `MutationObserver` 并 `observe(document.documentElement, {childList:true, subtree:true})`（抛错 → `console.warn('[auto-collapse] observer unavailable', err)`）；⑦ `window.addEventListener('resize', onResize)`、`setTimeout(placeFind, 900)`、`setTimeout(placeFind, 2600)`、`setInterval(idleTick, 1500)`；⑧ `schedule()`（`__acStart` 后不该等 300–1500ms 才看到折叠）；⑨ 装全套 `window.__ac*`；⑩ `console.info('[auto-collapse] ready — window.__acReport() 查看结构诊断')`。
 - 全局接口：`__acForget`（= `forgetAll`）、`__acReport`、`__acStop`、`__acStart`、`__acConfig`、`__acAnnounce`、`__acSearch(open)`（`true`→open、`false`→close，返回 `{open: searchOpen, query}`）、`__acDebug`，以及按需安装的 `__acAudit`（§20）。
 - `stop()`：① `disposed = true; started = false`；② `timer` 存在则 `clearInterval` 并置 0；③ `samplerOn = false` + `cancelAnimationFrame(samplerRaf)`（P0#3 修复）；④ 清 `previewTimer`；⑤ `scrollWatched = null`（否则 `__acStart` 不会重装；监听函数是同一引用，重装不会重复）；⑥ `observer.disconnect()`；⑦ 逐个 `removeEventListener`：document `click`/`keydown`/`mouseover`/`mouseout`（capture）、document `scroll`（passive+capture）、window `wheel`/`touchmove`（passive+capture）、window `resize`、window `languagechange`；⑧ `hidePreview()`；⑨ `restoreDom()`；⑩ `window.__acOwner = false`。
-- `restoreDom()`：删除节点 `#dsh-auto-collapse-style`、`#dsh-ac-search`、`#dsh-ac-find`、`#dsh-ac-live`、`#dsh-ac-preview`、`#dsh-ac-dbg`、`.dsh-ac-pinwrap`、`.dsh-ac-pin`；对所有 `[data-chat-turn]` 移除 14 个属性 `data-ac-hidden`、`data-ac-line`、`data-ac-user`、`data-ac-text`、`data-ac-time`、`data-ac-fresh`、`data-ac-pinned`、`data-ac-pinable`、`data-ac-pinlabel`、`data-ac-pinbox`、`data-ac-day`、`data-ac-filtered`、`data-ac-hit`、`data-ac-pos`；原本带 `data-ac-user="1"` 的行再移除 `role`、`tabindex`、`aria-expanded`、`aria-label`（普通行可能本来就有角色，不能盲删）；每行 `style.removeProperty('--dsh-ac-pinpad')`；`<html>` 移除 `data-ac-theme` 并从行内样式表**从尾到头**删掉所有 `--ac-find*` / `--ac-q*`；清 `lastPinFlow`、`lastPinRows`、`lastIdleSig`、`lastFindGeom`、`sendBtnCache`；`clearRowCaches()`。
+- `restoreDom()`：删除节点 `#dsh-auto-collapse-style`、`#dsh-ac-search`、`#dsh-ac-find`、`#dsh-ac-live`、`#dsh-ac-preview`、`#dsh-ac-dbg`、`.dsh-ac-pinwrap`、`.dsh-ac-pin`；对所有 `[data-chat-turn]` 移除 14 个属性 `data-ac-hidden`、`data-ac-line`、`data-ac-user`、`data-ac-text`、`data-ac-time`、`data-ac-fresh`、`data-ac-pinned`、`data-ac-pinable`、`data-ac-pinlabel`、`data-ac-pinbox`、`data-ac-day`、`data-ac-filtered`、`data-ac-hit`、`data-ac-pos`；原本带 `data-ac-user="1"` 的行再移除 `role`、`tabindex`、`aria-expanded`、`aria-label`（普通行可能本来就有角色，不能盲删）；每行 `style.removeProperty('--dsh-ac-pinpad')`；`<html>` 移除 `data-ac-theme`；清 `lastPinFlow`、`lastPinRows`、`lastIdleSig`；`clearRowCaches()`。
 - **缺口（当前实现）**：`.dsh-ac-fork` 与 `.dsh-ac-day` 都不在删除列表里，而日期头节点不是 `[data-chat-turn]`——`__acStop()` 后它们可能留在流里。重写时应一并清掉。
 - `ensureStyle()`：`document.getElementById(STYLE_ID)` 存在即 return；否则建 `<style id="dsh-auto-collapse-style">` 追加到 `head || documentElement`。
 
@@ -275,7 +272,7 @@
 | `.dsh-ac-fork` | `inline-flex; gap:6px; margin:2px 6px 6px; padding:2px 9px; font-size:11px; border-radius:999px; width:max-content; cursor:pointer`；hover 加深 |
 | `.dsh-ac-search` / `.dsh-ac-q` / `.dsh-ac-count` / `.dsh-ac-close` | 容器 `fixed; right:var(--ac-q-right,74px); bottom:var(--ac-q-bottom,150px); z-index:2147483001; display:none; align-items:center; gap:6px; padding:5px 8px; border-radius:10px`；输入框 `width:190px; border:0; outline:0`；计数 `min-width:2.2em; tabular-nums; opacity:.65`；关闭键透明按钮 |
 | `[data-ac-filtered="1"]` | `display:none!important` —— 搜索未命中隐藏 |
-| `.dsh-ac-find` | `fixed; right:var(--ac-find-right,26px); bottom:var(--ac-find-bottom,150px); z-index:2147483000; width/height:var(--ac-find-size,28px); border-radius:999px; opacity:.55`；`:hover` 与 `[aria-pressed="true"]` → `opacity:1` |
+| `#dsh-ac-find` | `fixed; right:12px; bottom:96px`（`@supports (anchor-name:…)` 内改 `position-anchor:--dsh-ac-composer; right:calc(anchor(right) + 10px); bottom:calc(anchor(top) + 6px)`）；`z-index:2147482000; width/height:32px; border-radius:999px; opacity:.55`；`:hover` 与 `[aria-pressed="true"]` → `opacity:1` |
 | `[data-ac-hit="1"]` / `[data-ac-user="1"]` / `.dsh-ac-live` | 命中描边 `inset 0 0 0 1px rgba(255,196,0,.55)`；提问行 `position:relative`；活区 sr-only |
 | `[data-ac-fresh="1"]` + `@keyframes dsh-ac-fade` | 展开淡入 `.16s`（`translateY(-3px)` → 无）；`@media (prefers-reduced-motion:reduce)` 关掉 |
 | `[data-ac-theme="light"]` 3 条 + `@media (prefers-color-scheme:light)` | 浅色下气泡阴影 / 日期头 / 分叉徽标配色 |

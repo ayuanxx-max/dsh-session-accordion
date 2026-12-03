@@ -1,4 +1,4 @@
-## 未发布（2026-12-03）
+## 3.2.4 (2026-12-03)
 
 **搜索入口改为纯 CSS 锚定：钉死在输入卡片正上方一行，移除运行时测量与重定位代码**
 
@@ -15,8 +15,8 @@
   （10±1.5px）、`noInlineGeom`（行内样式无 left/top）、`heldOnGrow`（卡片 60→120px 后间距不变）、
   `movedOnScroll === false` 与搜索框 `searchLeftOfBtn` / `searchSameRow`；`findNoDrift` 改比按钮矩形与
   行内样式串，`findOnlyOnSession` / `stopClearsChrome` 改为断言「始终没有 `--ac-find-*` 变量」。
-- 证据：`verify/scenarios/find-entry.json` 3/3（`reports/find-static-4/report.json`）；
-  全量 `tools/verify-suite.py` 20 场景 / 98 检查全绿（`reports/suite-find-static/report.json`）。
+- 证据：`verify/scenarios/find-entry.json` 3/3（`reports/find-324/report.json`）；
+  全量 `tools/verify-suite.py` 20 场景 / 98 检查全绿（`reports/suite-324b/report.json`）。
   未在 Ubuntu 真机与 RTL/vertical writing mode 下复验；`anchor()` 需要 Chromium ≥ 125，回落分支未在
   真实旧引擎上实测。
 

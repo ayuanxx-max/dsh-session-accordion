@@ -1,3 +1,19 @@
+## 未发布（2026-12-03）
+
+**搜索入口从「输入卡片上方一行」移到「输入框底行、模型选择按钮左侧 2ch」**
+
+- 锚点从 `[data-composer-card]` 改为模型选择触发器
+  `[data-composer-card] button[aria-haspopup="menu"]:has([data-model-id]){anchor-name:--dsh-ac-model}`；
+  入口 `right:calc(anchor(left) + 2ch); top:calc(anchor(center) - 16px)`，右缘距模型按钮左缘 2ch、
+  与它垂直居中，即模型选择同一行的左侧。
+- 搜索框随入口同排：`right:calc(anchor(left) + 2ch + 40px)`、同样的垂直居中，整个落在入口左侧。
+- 无锚定定位的引擎回落固定常量：入口 `right:56px; bottom:12px`，搜索框 `right:100px; bottom:12px`；
+  仍不写行内 left/top，不新增定时器、rAF、观察者或任何守护进程。
+- `findOnComposer` 改为量 `gapOk`（`model.left - find.right` 与 `2ch` 探针差 ≤1.5px）、`sameRow`
+  （中心 y 差 ≤1.5px）、`leftOfModel`；滚动与卡片 60→120px 后 `gapOk`/`sameRow` 仍成立。
+  harness 输入卡片底行新增 `#mock-model`（`<button aria-haspopup="menu">` 内含 `[data-model-id]`）。
+- 证据：`reports/find-model-1`（find-entry 3/3）、`reports/suite-model-1`（20 场景 / 98 检查，`failed=[]`）。
+
 ## 3.2.4 (2026-12-03)
 
 **搜索入口改为纯 CSS 锚定：钉死在输入卡片正上方一行，移除运行时测量与重定位代码**

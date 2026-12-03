@@ -381,14 +381,14 @@ window.__ModuleLoader__.load({
       'font:11px/1.6 system-ui,sans-serif;color:var(--dsw-alias-brand-primary,#2f6bff);',
       'background:rgba(47,107,255,.10);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2f6bff) 10%,transparent)}',
 
-      /* 🔍 入口：钉在输入卡片上方一行（右缘内缩 10px）。位置完全由 CSS 锚定
-         （anchor-name / position-anchor / anchor()）声明，不测量、不写行内坐标、
-         不加定时器；不支持锚定定位的引擎退回固定常量，同样不做实时调整。 */
-      '[data-composer-card]{anchor-name:--dsh-ac-composer}',
+      /* 🔍 入口：钉在输入卡片底行「权限选择 / 模型选择」那一行，位于模型选择左侧，
+         与模型选择按钮隔开 2ch。位置完全由 CSS 锚定（anchor-name / position-anchor /
+         anchor()）声明，不测量、不写行内坐标、不加定时器；不支持锚定定位的引擎退回
+         固定常量，同样不做实时调整。 */
       '#dsh-ac-find{position:fixed;z-index:2147482000;display:flex;align-items:center;justify-content:center;',
       'border:0;border-radius:999px;cursor:pointer;padding:0;margin:0;',
       'width:var(--ac-find-size,32px);height:var(--ac-find-size,32px);',
-      'right:12px;bottom:96px;left:auto;top:auto;',
+      'right:56px;bottom:12px;left:auto;top:auto;',
       'background:#f4f4f5;background:color-mix(in srgb,var(--dsw-alias-bg-elevated,#f4f4f5) 92%,transparent);',
       'color:var(--dsw-alias-label-secondary,#666);box-shadow:0 2px 10px rgba(0,0,0,.12);',
       'opacity:.55;transition:opacity .12s ease}',
@@ -397,7 +397,7 @@ window.__ModuleLoader__.load({
 
       /* 搜索框：与入口同一行，整个落在入口左侧 */
       '#dsh-ac-search{position:fixed;z-index:2147482001;display:none;align-items:center;gap:6px;',
-      'right:56px;bottom:96px;left:auto;top:auto;height:var(--ac-find-size,32px);',
+      'right:100px;bottom:12px;left:auto;top:auto;height:var(--ac-find-size,32px);',
       'box-sizing:border-box;',
       'padding:0 8px;border-radius:999px;background:var(--dsw-alias-bg-elevated,#fff);',
       'box-shadow:0 2px 14px rgba(0,0,0,.16);border:1px solid rgba(0,0,0,.14);border:1px solid color-mix(in srgb,currentColor 14%,transparent)}',
@@ -407,11 +407,15 @@ window.__ModuleLoader__.load({
       '#dsh-ac-search .dsh-ac-close{border:0;background:transparent;color:inherit;cursor:pointer;',
       'opacity:.6;font-size:15px;line-height:1;padding:2px 4px}',
       '#dsh-ac-search .dsh-ac-close:hover{opacity:1}',
-      /* 锚定定位：入口与搜索框都挂在输入卡片的右/上边缘，窗口缩放、卡片长高都由
-         浏览器重排，不回到 JS。 */
+      /* 锚定定位：以模型选择按钮（内含 [data-model-id] 的菜单触发器）为锚点，
+         入口右缘距锚点左缘 2ch、与锚点垂直居中；搜索框再往左 40px。窗口缩放、
+         卡片长高、模型名变长都由浏览器重排，不回到 JS。整组规则用 body:has()
+         门控：底行没有模型选择时不套用，保留上面的固定常量，避免 anchor() 解析
+         不到锚点而落到 auto。 */
       '@supports (anchor-name:--ac-anchor-probe){',
-      '#dsh-ac-find{position-anchor:--dsh-ac-composer;right:calc(anchor(right) + 10px);bottom:calc(anchor(top) + 6px)}',
-      '#dsh-ac-search{position-anchor:--dsh-ac-composer;right:calc(anchor(right) + 50px);bottom:calc(anchor(top) + 6px)}',
+      '[data-composer-card] button[aria-haspopup="menu"]:has([data-model-id]){anchor-name:--dsh-ac-model}',
+      'body:has([data-composer-card] button[aria-haspopup="menu"] [data-model-id]) #dsh-ac-find{position-anchor:--dsh-ac-model;right:calc(anchor(left) + 2ch);top:calc(anchor(center) - 16px);bottom:auto}',
+      'body:has([data-composer-card] button[aria-haspopup="menu"] [data-model-id]) #dsh-ac-search{position-anchor:--dsh-ac-model;right:calc(anchor(left) + 2ch + 40px);top:calc(anchor(center) - 16px);bottom:auto}',
       '}',
       '[data-ac-filtered="1"]{display:none!important}',
       '[data-ac-hit="1"]{box-shadow:inset 0 0 0 1px rgba(255,196,0,.55)!important}',

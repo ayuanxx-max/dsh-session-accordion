@@ -175,14 +175,14 @@
 ### 12.2 位置 `placeFind()`（只挂载，不定位）
 
 - `placeFind()` 不再读 `getBoundingClientRect()`、不写行内坐标、不清任何 CSS 变量：满足条件时 `ensureFind()` 并把 `display` 置 `flex`，否则删节点。
-- 位置全部由 `rewrite/p2-style.js` 声明：`[data-composer-card]{anchor-name:--dsh-ac-composer}`，入口 `#dsh-ac-find` 在 `@supports (anchor-name:…)` 内写 `position-anchor:--dsh-ac-composer; right:calc(anchor(right) + 10px); bottom:calc(anchor(top) + 6px)`——右缘距卡片右缘 10px、底缘距卡片顶边 6px，即**输入框正上方一行**。
-- 窗口缩放、输入框长高、会话滚动都由浏览器重排；插件侧没有 `setInterval` / `requestAnimationFrame` / `MutationObserver` / `resize` 驱动的重定位，也没有 `findSendButton()` 一类的箭头探测。
-- 不支持锚定定位的引擎（`@supports` 为假）使用固定常量 `right:12px; bottom:96px`，仍不做运行时调整。
+- 位置全部由 `rewrite/p2-style.js` 声明：模型选择触发器 `[data-composer-card] button[aria-haspopup="menu"]:has([data-model-id]){anchor-name:--dsh-ac-model}`，入口 `#dsh-ac-find` 在 `@supports (anchor-name:…)` 内写 `position-anchor:--dsh-ac-model; right:calc(anchor(left) + 2ch); top:calc(anchor(center) - 16px)`——右缘距模型选择按钮左缘 2ch、与它垂直居中，即**输入框底行的模型选择左侧**。整组锚定规则用 `body:has([data-composer-card] button[aria-haspopup="menu"] [data-model-id])` 门控：底行没有模型选择时不套用，保留固定常量，避免 `anchor()` 解析不到锚点而落到 `auto`。
+- 窗口缩放、输入框长高、模型名变长、会话滚动都由浏览器重排；插件侧没有 `setInterval` / `requestAnimationFrame` / `MutationObserver` / `resize` 驱动的重定位，也没有 `findSendButton()` 一类的箭头探测。
+- 不支持锚定定位的引擎（`@supports` 为假）使用固定常量 `right:56px; bottom:12px`，仍不做运行时调整。
 - 调用时机：`render()` 的 `flow === null` 分支、`paintChrome()`、`onResize()`、`onRouteChange()` 间接调度；`__acStop()` 经 `restoreDom()` 删节点与样式表。
 
 ### 12.3 搜索框 `#dsh-ac-search`
 
-- 节点 `div#dsh-ac-search.dsh-ac-search`：`position:fixed`，`@supports (anchor-name:…)` 内 `position-anchor:--dsh-ac-composer; right:calc(anchor(right) + 50px); bottom:calc(anchor(top) + 6px)`（与入口同一行、整个落在入口左侧 8px），无锚定定位时回落 `right:56px; bottom:96px`；`z-index:2147482001`、`height:32px`、`box-sizing:border-box`、默认 `display:none`（打开 `flex`）。内联 HTML 逐字：
+- 节点 `div#dsh-ac-search.dsh-ac-search`：`position:fixed`，`@supports (anchor-name:…)` 内 `position-anchor:--dsh-ac-model; right:calc(anchor(left) + 2ch + 40px); top:calc(anchor(center) - 16px)`（与入口同一行、整个落在入口左侧 8px），无锚定定位时回落 `right:100px; bottom:12px`；`z-index:2147482001`、`height:32px`、`box-sizing:border-box`、默认 `display:none`（打开 `flex`）。内联 HTML 逐字：
 
 ```html
 <input type="search" class="dsh-ac-q" autocomplete="off" spellcheck="false" /><span class="dsh-ac-count"></span><button type="button" class="dsh-ac-close" aria-label="Close">×</button>
@@ -270,9 +270,9 @@
 | `.dsh-ac-day` | `position:sticky; top:0; z-index:3`、`margin:6px 0 2px`、`padding:2px 8px`、`font-size:11px; font-weight:600; letter-spacing:.04em`、`border-radius:6px`、`width:max-content`、`background:color-mix(in srgb,var(--dsw-alias-bg-base,#1e1e1e) 88%,transparent)`、`backdrop-filter:blur(4px)`、`pointer-events:none` |
 | `.dsh-ac-preview` / `.dsh-ac-pv-head` / `.dsh-ac-pv-body` / `.dsh-ac-pv-hint` | 气泡 `fixed; z-index:9999; display:none`、`padding:8px 10px`、`font-size:12px`；正文 `white-space:pre-wrap; word-break:break-word; max-height:9em; overflow:hidden`；head `tabular-nums; opacity:.7`；hint `font-size:10px; opacity:.55` |
 | `.dsh-ac-fork` | `inline-flex; gap:6px; margin:2px 6px 6px; padding:2px 9px; font-size:11px; border-radius:999px; width:max-content; cursor:pointer`；hover 加深 |
-| `.dsh-ac-search` / `.dsh-ac-q` / `.dsh-ac-count` / `.dsh-ac-close` | 容器 `fixed; right:var(--ac-q-right,74px); bottom:var(--ac-q-bottom,150px); z-index:2147483001; display:none; align-items:center; gap:6px; padding:5px 8px; border-radius:10px`；输入框 `width:190px; border:0; outline:0`；计数 `min-width:2.2em; tabular-nums; opacity:.65`；关闭键透明按钮 |
+| `.dsh-ac-search` / `.dsh-ac-q` / `.dsh-ac-count` / `.dsh-ac-close` | 容器 `fixed; right:calc(anchor(left) + 2ch + 40px); top:calc(anchor(center) - 16px); z-index:2147482001; display:none; align-items:center; gap:6px; padding:5px 8px; border-radius:10px`（无锚定时 `right:100px; bottom:12px`）；输入框 `width:170px; border:0; outline:0`；计数 `min-width:34px; tabular-nums; opacity:.65`；关闭键透明按钮 |
 | `[data-ac-filtered="1"]` | `display:none!important` —— 搜索未命中隐藏 |
-| `#dsh-ac-find` | `fixed; right:12px; bottom:96px`（`@supports (anchor-name:…)` 内改 `position-anchor:--dsh-ac-composer; right:calc(anchor(right) + 10px); bottom:calc(anchor(top) + 6px)`）；`z-index:2147482000; width/height:32px; border-radius:999px; opacity:.55`；`:hover` 与 `[aria-pressed="true"]` → `opacity:1` |
+| `#dsh-ac-find` | `fixed; right:56px; bottom:12px`（`@supports (anchor-name:…)` 内改 `position-anchor:--dsh-ac-model; right:calc(anchor(left) + 2ch); top:calc(anchor(center) - 16px)`）；`z-index:2147482000; width/height:32px; border-radius:999px; opacity:.55`；`:hover` 与 `[aria-pressed="true"]` → `opacity:1` |
 | `[data-ac-hit="1"]` / `[data-ac-user="1"]` / `.dsh-ac-live` | 命中描边 `inset 0 0 0 1px rgba(255,196,0,.55)`；提问行 `position:relative`；活区 sr-only |
 | `[data-ac-fresh="1"]` + `@keyframes dsh-ac-fade` | 展开淡入 `.16s`（`translateY(-3px)` → 无）；`@media (prefers-reduced-motion:reduce)` 关掉 |
 | `[data-ac-theme="light"]` 3 条 + `@media (prefers-color-scheme:light)` | 浅色下气泡阴影 / 日期头 / 分叉徽标配色 |

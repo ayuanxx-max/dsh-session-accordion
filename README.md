@@ -33,7 +33,7 @@
 1. **折叠粒度**：每一轮对话压成一行（时间胶囊 `YYYY-MM-DD HH:mm` + 提问摘要），只保留最新一轮展开。
 2. **点开即用**：点折叠行展开该轮（其他自动折回），再点收回；新轮次到达或切换会话，回到「只有最新一轮展开」。
 3. **📌 钉住**：钉住的那一轮永远不折；钉住/展开状态按会话记忆，重新打开该会话自动恢复。
-4. **🔍 搜索常驻按钮**：**默认不打开**，点图标才开；按钮用 CSS 锚定钉在输入卡片正上方一行（右缘内缩 10px、底缘距卡片顶边 6px），搜索框开在它**左侧**同一行，不遮发送区；不跑测量、不加定时器。
+4. **🔍 搜索常驻按钮**：**默认不打开**，点图标才开；按钮由 CSS 锚定钉在输入框底行、模型选择按钮左侧 2ch，并与模型选择垂直居中；搜索框开在它**左侧**同一行，不遮发送区；不跑测量、不加定时器。
    输入即过滤折叠行，`Enter` 跳下一个命中，`Esc` 关闭并完整还原。
 5. **三态配色**：折叠＝灰底＋次要色文字；展开＝无底色；钉住＝左侧强调色条＋淡蓝底＋高亮 `📌`，一眼分辨。
 6. **时间线**：按天插入日期吸头（`今天` / `昨天` / `MM-DD`），鼠标停在折叠行上出提问预览气泡。
@@ -51,10 +51,10 @@
    folds it. A new turn or a session switch resets to "only the newest turn expanded".
 3. **📌 Pin**: a pinned turn never folds; pin/expand state is remembered per session and restored on reopen.
 4. **🔍 Always-available search button**: **closed by default** — click the icon to open. The button is pinned
-   by CSS to the row directly above the composer card (`anchor-name` / `anchor()`), so it stays in the same
-   spot while the input grows or the window resizes; the search box opens to its **left** on that same row.
-   No timer, observer or per-frame geometry pass is used. Typing filters folded rows live, `Enter` jumps to
-   the next match, `Esc` closes and restores the list.
+   by CSS into the composer bottom row, 2ch left of the model selector and vertically centred on it
+   (`anchor-name` / `anchor()`), so it stays in the same spot while the input grows or the window resizes; the
+   search box opens to its **left** on that same line. No timer, observer or per-frame geometry pass is used.
+   Typing filters folded rows live, `Enter` jumps to the next match, `Esc` closes and restores the list.
 5. **Three distinct states**: folded = grey chip + secondary text; expanded = plain; pinned = accent bar on the
    left + light blue tint + lit `📌`.
 6. **Timeline**: day headers (`Today` / `Yesterday` / `MM-DD`) and a hover preview bubble with that turn's question.
@@ -150,7 +150,7 @@ Fold every interaction in a DSH Web chat into a single line and keep only the la
 #### 4. 搜索（🔍）
 
 - **默认关闭**：加载后搜索框不出现，只显示右下角 🔍 按钮。
-- 🔍 按钮由 CSS 锚定钉在**输入卡片正上方一行**（右缘距卡片右缘 10px、底缘距卡片顶边 6px），窗口缩放或输入框长高由浏览器重排；点一下打开搜索框，再点一下关闭。
+- 🔍 按钮由 CSS 锚定钉在**输入框底行、模型选择按钮左侧 2ch**，与模型选择垂直居中；窗口缩放或输入框长高由浏览器重排；点一下打开搜索框，再点一下关闭。
 - 搜索框开在 🔍 **左侧**、与它同一水平带，不遮挡发送区。
 - 输入即实时过滤折叠行：命中的行高亮，未命中的折叠行暂时隐藏；计数显示 `当前/总数`。
 - `Enter` 跳到下一个命中并展开它；`Esc` 关闭搜索并完整还原列表。
@@ -409,14 +409,14 @@ expand it (others fold back), click it again to fold it. Pinned turns never fold
 #### Search (🔍)
 
 - **Closed by default**: after load only the 🔍 button is visible; the search box does not appear.
-- The 🔍 button is pinned by CSS to the row **directly above** the composer card: right edge 10px inside the
-  card's right edge, bottom edge 6px above the card's top edge. Placement is one `@supports (anchor-name: …)`
-  block using `anchor-name` / `position-anchor` / `anchor()`; there is no `setInterval`, no observer and no
-  per-frame measurement, and no inline `left`/`top` is written. Click it to open the search box, click again
-  to close.
-- Without anchor positioning support the button falls back to fixed `right: 12px; bottom: 96px` — still static
+- The 🔍 button is pinned by CSS into the composer bottom row, 2ch left of the model selector and vertically
+  centred on it. Placement is one `@supports (anchor-name: …)` block anchored to the model trigger (the button
+  containing `[data-model-id]`) via `anchor-name` / `position-anchor` / `anchor()`; there is no `setInterval`,
+  no observer and no per-frame measurement, and no inline `left`/`top` is written. Click it to open the search
+  box, click again to close.
+- Without anchor positioning support the button falls back to fixed `right: 56px; bottom: 12px` — still static
   (no runtime adjustment).
-- The box opens to the **left of** 🔍 on the same horizontal band, so it never covers the composer.
+- The box opens to the **left of** 🔍 on the same horizontal line, so it never covers the composer.
 - Typing filters folded lines live: matches are highlighted, non-matching folded lines hide, and a
   `current/total` counter is shown.
 - `Enter` jumps to the next match and expands it; `Esc` closes search and restores the list.

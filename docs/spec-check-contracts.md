@@ -119,14 +119,15 @@
 - pass（停后）：`pinCount()===0` 且 `['--ac-find-left','--ac-find-top','--ac-find-size','--ac-q-left','--ac-q-top']` 在 `documentElement.style` 上**全部为空**、`#dsh-ac-find===null`；重启后 `#dsh-ac-find` 回来，且**仍然没有任何 `--ac-find-*` 变量**（位置来自 CSS 锚定，不再写行内变量）。
 
 ### 21. findOnComposer
-- setup：`seed(6)`；wait **420**；需 `#dsh-ac-find` 与 `#composer[data-composer-card]`（CSS 锚点）。滚 `#scroll` +240；wait **240**；把卡片高度 60→120px；wait **260**；click 入口；wait **260**；点 `.dsh-ac-close`；wait **200**。
-- pass：`sizeOk && aboveCard && rightAligned && noInlineGeom && !movedOnScroll && heldOnGrow && searchVisible && searchLeftOfBtn && searchSameRow`
+- setup：`seed(6)`；wait **420**；需 `#dsh-ac-find`、`#composer[data-composer-card]` 与底行模型选择按钮 `#mock-model`（内含 `[data-model-id]`，CSS 锚点）。滚 `#scroll` +240；wait **240**；把卡片高度 60→120px；wait **260**；click 入口；wait **260**；点 `.dsh-ac-close`；wait **200**。
+- pass：`sizeOk && gapOk && sameRow && leftOfModel && noInlineGeom && !movedOnScroll && heldOnGrow && searchVisible && searchLeftOfBtn && searchSameRow`
   - `sizeOk`：`|find.height - 32| <= 1`
-  - `aboveCard`：`|card.top - find.bottom - 6| <= 1.5`（卡片顶边即输入框上沿）
-  - `rightAligned`：`|card.right - find.right - 10| <= 1.5`
+  - `gapOk`：`|(model.left - find.right) - ch2| <= 1.5`；`ch2` 用与模型按钮同 `font` 的探针 `width:2ch` 量得
+  - `sameRow`：`|find中心y - model中心y| <= 1.5`（与模型选择同一条水平中线）
+  - `leftOfModel`：`model.left - find.right >= 0`
   - `noInlineGeom`：按钮 `style` 里没有 `left:` / `top:`
   - `movedOnScroll`：滚动后 `|Δtop| > 1 || |Δleft| > 1`（须为 false）
-  - `heldOnGrow`：卡片长到 120px 后 `|card.top - find.bottom - 6| <= 1.5`
+  - `heldOnGrow`：卡片长到 120px 后 `gapOk` 与 `sameRow` 仍成立
   - `searchVisible`：`#dsh-ac-search` 存在且 **inline** `style.display === 'flex'`
   - `searchLeftOfBtn`：`q.right <= find.left+1`
   - `searchSameRow`：`|Δ(中心 y)| <= 2`

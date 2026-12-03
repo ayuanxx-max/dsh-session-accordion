@@ -13,11 +13,13 @@
   ._bubble_h{padding:4px 6px}
   ._timeStart_h{color:#999;font-size:11px;padding:0 6px}
   .proc-token{height:18px;overflow:hidden;color:#666}
-  /* 假输入框：placeFind() 要靠“底右角那个 32px 的箭头”定位搜索入口 */
+  /* 假输入框：底行含「模型选择」按钮（内含 [data-model-id]），搜索入口锚定在它左侧 2ch */
   #composer{position:fixed;left:0;right:0;bottom:0;height:60px;display:flex;align-items:center;
     gap:8px;padding:0 14px;background:#f6f6f6;border-top:1px solid #e5e5e5;z-index:1}
   #composer .fake-input{flex:1;height:34px;border:1px solid #ddd;border-radius:8px;background:#fff}
-  #mock-send{margin-left:auto;width:32px;height:32px;border-radius:999px;border:0;
+  #mock-model{height:32px;padding:0 10px;border:0;border-radius:999px;background:#fff;color:#333;
+    font:13px/1 system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+  #mock-send{width:32px;height:32px;border-radius:999px;border:0;
     background:#3b82f6;color:#fff;font-size:15px;line-height:32px;cursor:pointer}
   #scroll{padding-bottom:76px}
 </style>
@@ -26,7 +28,7 @@
 <div id="wrap">
   <div id="bar"></div>
   <div id="scroll"><div data-slot="conversation.chat.flow" id="flow"></div></div>
-  <div id="composer" data-composer-card=""><span class="fake-input"></span><button id="mock-send" type="button" aria-label="send">↑</button></div>
+  <div id="composer" data-composer-card=""><span class="fake-input"></span><button id="mock-model" type="button" aria-haspopup="menu"><span data-model-id="mock-model">Model</span></button><button id="mock-send" type="button" aria-label="send">↑</button></div>
 </div>
 
 <script>
@@ -847,35 +849,49 @@ var checks = {
     });
   },
   findOnComposer: function () {
-    /* 入口钉在输入卡片正上方一行（CSS 锚定 anchor()，右缘内缩 10px），不写行内坐标；
-       滚动与卡片长高都不重新测量，搜索框开在入口左侧、同一行。 */
+    /* 入口钉在输入卡片底行、模型选择按钮左侧 2ch，并与它垂直居中（CSS 锚定 anchor()），
+       不写行内坐标；滚动与卡片长高都不重新测量，搜索框开在入口左侧、同一行。 */
     helpers.seed(6);
     return wait(420).then(function () {
       var btn = document.getElementById('dsh-ac-find');
       var card = document.getElementById('composer');
-      if (btn === null || card === null) return { ok: false, detail: { btn: btn !== null } };
+      var model = document.getElementById('mock-model');
+      if (btn === null || card === null || model === null) {
+        return { ok: false, detail: { btn: btn !== null, card: card !== null, model: model !== null } };
+      }
       var b = btn.getBoundingClientRect();
+      var m = model.getBoundingClientRect();
       var c = card.getBoundingClientRect();
+      var probe = document.createElement('span');
+      probe.style.cssText = 'position:absolute;visibility:hidden;left:-9999px;top:0;width:2ch;font:' +
+        getComputedStyle(model).font;
+      document.body.appendChild(probe);
+      var ch2 = probe.getBoundingClientRect().width;
+      probe.parentNode.removeChild(probe);
       var detail = {
-        btnTop: Math.round(b.top), btnRight: Math.round(b.right),
-        cardTop: Math.round(c.top), cardRight: Math.round(c.right),
+        btn: { top: Math.round(b.top), right: Math.round(b.right), bottom: Math.round(b.bottom) },
+        model: { left: Math.round(m.left), center: Math.round(m.top + m.height / 2) },
+        cardTop: Math.round(c.top), gap: +(m.left - b.right).toFixed(2), ch2: +ch2.toFixed(2),
         size: Math.round(b.height), inline: btn.getAttribute('style') || ''
       };
       detail.sizeOk = Math.abs(b.height - 32) <= 1;
-      detail.aboveCard = Math.abs(c.top - b.bottom - 6) <= 1.5;
-      detail.rightAligned = Math.abs(c.right - b.right - 10) <= 1.5;
+      detail.gapOk = Math.abs((m.left - b.right) - ch2) <= 1.5;
+      detail.sameRow = Math.abs((b.top + b.height / 2) - (m.top + m.height / 2)) <= 1.5;
+      detail.leftOfModel = m.left - b.right >= 0;
       detail.noInlineGeom = !/(^|;)\s*(left|top)\s*:/.test(detail.inline);
       var scroller = document.getElementById('scroll');
       scroller.scrollTop += 240;
       return wait(240).then(function () {
         var b2 = btn.getBoundingClientRect();
+        var m2 = model.getBoundingClientRect();
         detail.movedOnScroll = Math.abs(b2.top - b.top) > 1 || Math.abs(b2.left - b.left) > 1;
         card.style.height = '120px';
         return wait(260).then(function () {
           var b3 = btn.getBoundingClientRect();
-          var c3 = card.getBoundingClientRect();
+          var m3 = model.getBoundingClientRect();
           card.style.height = '';
-          detail.heldOnGrow = Math.abs(c3.top - b3.bottom - 6) <= 1.5;
+          detail.heldOnGrow = Math.abs((m3.left - b3.right) - ch2) <= 1.5 &&
+            Math.abs((b3.top + b3.height / 2) - (m3.top + m3.height / 2)) <= 1.5;
           btn.click();
           return wait(260).then(function () {
             var box = document.getElementById('dsh-ac-search');
@@ -888,8 +904,8 @@ var checks = {
               Math.abs((q.top + q.height / 2) - (b4.top + b4.height / 2)) <= 2;
             if (box !== null) { var closer = box.querySelector('.dsh-ac-close'); if (closer !== null) closer.click(); }
             return wait(200).then(function () {
-              return { ok: detail.sizeOk && detail.aboveCard && detail.rightAligned && detail.noInlineGeom &&
-                           !detail.movedOnScroll && detail.heldOnGrow &&
+              return { ok: detail.sizeOk && detail.gapOk && detail.sameRow && detail.leftOfModel &&
+                           detail.noInlineGeom && !detail.movedOnScroll && detail.heldOnGrow &&
                            detail.searchVisible && detail.searchLeftOfBtn && detail.searchSameRow, detail: detail };
             });
           });

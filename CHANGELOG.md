@@ -1,4 +1,4 @@
-## 未发布（2026-12-03）
+## 3.2.5 (2026-12-03)
 
 **搜索入口从「输入卡片上方一行」移到「输入框底行、模型选择按钮左侧 2ch」**
 
@@ -12,7 +12,7 @@
 - `findOnComposer` 改为量 `gapOk`（`model.left - find.right` 与 `2ch` 探针差 ≤1.5px）、`sameRow`
   （中心 y 差 ≤1.5px）、`leftOfModel`；滚动与卡片 60→120px 后 `gapOk`/`sameRow` 仍成立。
   harness 输入卡片底行新增 `#mock-model`（`<button aria-haspopup="menu">` 内含 `[data-model-id]`）。
-- 证据：`reports/find-model-1`（find-entry 3/3）、`reports/suite-model-1`（20 场景 / 98 检查，`failed=[]`）。
+- 证据：`reports/find-325`（find-entry 3/3）、`reports/suite-325`（20 场景 / 98 检查，`failed=[]`）。
 
 ## 3.2.4 (2026-12-03)
 

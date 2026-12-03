@@ -2592,7 +2592,7 @@ window.__ModuleLoader__.load({
     };
 
     const HOST = {
-      version: '3.2.4',
+      version: '3.2.5',
       report: report,
       audit: audit,
       config: config,
